@@ -19,7 +19,7 @@
       if (!src || /logo|icon|avatar|banner|flag|sprite|placeholder|no[-_]?image|\.svg/i.test(src)) return;
       if (im.closest && im.closest('header, nav, footer')) return;
       var rc = im.getBoundingClientRect(), w = rc.width, h = rc.height, a = w * h;
-      if ((im.naturalWidth || 0) < 150 || w < 100 || h < 100) return;
+      if ((im.naturalWidth || 0) < 120 || w < 60 || h < 60) return;
       if (a > bestA) { best = im; bestA = a; }
     });
     var og = (document.querySelector('meta[property="og:image"]') || {}).content || '';
@@ -100,11 +100,11 @@
   r.descriere = r.descriere.replace(/^model\s*\/\s*produc[aă]tor\s*\S+(\s*\([^)]*\))?\s*/i, '');
   var faraTvaPagina = /nu\s+includ\s+tva|f[aă]r[aă]\s+tva/i.test(body);
   var pt = 0;
-  try { pt = pretDupaEticheta(/pre[tț]ul\s+t[aă]u\s*:?/i) || pretDupaEticheta(/pre[tț]\s*(partener|net|achizi[tț]ie)\s*:?/i); } catch (e) {}
+  try { pt = pretDupaEticheta(/pre[tț](ul)?\s+(special\s+pentru\s+tine|t[aă]u|promo[tț]ional|redus)\s*:?/i) || pretDupaEticheta(/pre[tț]\s*(partener|net|achizi[tț]ie)\s*:?/i); } catch (e) {}
   if (pt && !sel) {
     var tv = body.match(/\+\s*([\d.,]+)\s*lei\s*\(?\s*timbru\s+verde/i), tvv = tv ? num(tv[1]) : 0;
     r.pretFaraTva = Math.round((pt + tvv) * 100) / 100;
-    r.pretSursa = (faraTvaPagina ? 'Pretul tau fara TVA' : 'Pretul tau – verifica TVA') + (tvv ? ' + ' + tvv.toFixed(2).replace('.', ',') + ' timbru verde' : '');
+    r.pretSursa = (faraTvaPagina ? 'pretul tau, fara TVA' : 'pretul tau – verifica TVA') + (tvv ? ' + ' + tvv.toFixed(2).replace('.', ',') + ' timbru verde' : '');
     return JSON.stringify(r);
   }
 
