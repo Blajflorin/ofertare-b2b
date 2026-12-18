@@ -11,13 +11,16 @@
   var sel = clean((window.getSelection() || '').toString());
   var r = { denumire: '', cod: '', descriere: '', pretFaraTva: 0, pretSursa: '', selectie: sel, poza: '' };
 
-  // Poza produsului: cea mai mare imagine de pe pagina (fara logo / iconite), micsorata la 160px
+  // Poza produsului: imaginea afisata cel mai mare pe ecran (nu iconite / logo), micsorata la 160px
   try {
     var best = null, bestA = 0;
     document.querySelectorAll('img').forEach(function (im) {
-      var src = im.currentSrc || im.src || ''; if (!src || /logo|icon|avatar|banner|flag|sprite/i.test(src)) return;
-      var w = im.naturalWidth || im.width, h = im.naturalHeight || im.height, a = w * h;
-      if (w >= 150 && h >= 150 && a > bestA) { best = im; bestA = a; }
+      var src = im.currentSrc || im.src || '';
+      if (!src || /logo|icon|avatar|banner|flag|sprite|placeholder|no[-_]?image|\.svg/i.test(src)) return;
+      if (im.closest && im.closest('header, nav, footer')) return;
+      var rc = im.getBoundingClientRect(), w = rc.width, h = rc.height, a = w * h;
+      if ((im.naturalWidth || 0) < 150 || w < 100 || h < 100) return;
+      if (a > bestA) { best = im; bestA = a; }
     });
     var og = (document.querySelector('meta[property="og:image"]') || {}).content || '';
     if (best) {
@@ -28,7 +31,7 @@
         cx.drawImage(best, 0, 0, cv.width, cv.height);
         r.poza = cv.toDataURL('image/jpeg', 0.8);
       } catch (e) { r.poza = best.currentSrc || best.src; }
-    } else if (og) r.poza = og;
+    } else if (og && !/logo/i.test(og)) r.poza = og;
   } catch (e) {}
 
   // 1. Date structurate (JSON-LD Product), daca pagina le are
@@ -90,6 +93,11 @@
     intreg = intreg.replace(/[.,]/g, '');
     return parseFloat(intreg + (zec && /^\d{1,2}$/.test(zec) ? '.' + zec : '')) || 0;
   }
+  // Curatare denumire si descriere
+  var mc = r.denumire.match(/\s*[-–]?\s*Cod\s*produs\s*:?\s*([A-Z0-9][A-Z0-9\-./_]+)/i);
+  if (mc) { r.cod = mc[1]; r.denumire = r.denumire.slice(0, mc.index).trim(); }
+  r.denumire = r.denumire.replace(/\s*[-–]\s*$/, '');
+  r.descriere = r.descriere.replace(/^model\s*\/\s*produc[aă]tor\s*\S+(\s*\([^)]*\))?\s*/i, '');
   var faraTvaPagina = /nu\s+includ\s+tva|f[aă]r[aă]\s+tva/i.test(body);
   var pt = 0;
   try { pt = pretDupaEticheta(/pre[tț]ul\s+t[aă]u\s*:?/i) || pretDupaEticheta(/pre[tț]\s*(partener|net|achizi[tț]ie)\s*:?/i); } catch (e) {}
