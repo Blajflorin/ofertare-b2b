@@ -43,12 +43,12 @@
 <body>
 
 <div class="noprint">
-
+<div id="sec_firma" style="display:none">
   <div class="card">
     <h2>Firma ofertanta</h2>
+    <div class="meta">Alege firma de pe care iese oferta. Datele se salveaza separat pentru fiecare firma.</div>
     <select id="firmaSel" onchange="selectFirma(this.value)"></select>
-    <details id="setari" style="margin-top:8px">
-      <summary>Datele firmei selectate (se salveaza)</summary>
+    <div style="margin-top:8px"><h2>Datele firmei selectate</h2>
       <label>Denumire</label><input id="f_nume">
       <div class="row">
         <div><label>CUI / CIF</label><input id="f_cui"></div>
@@ -64,17 +64,23 @@
         <div><label>Banca</label><input id="f_banca"></div>
       </div>
       <label>Persoana de contact / semnatura</label><input id="f_contact">
-    </details>
-    <details style="margin-top:8px">
-      <summary>Setari oferta</summary>
+    </div>
+  </div>
+  <div class="card">
+    <h2>Setari oferta</h2>
       <div class="row">
         <div><label>Adaos implicit %</label><input id="g_adaos" type="number" inputmode="decimal" value="30"></div>
         <div><label>TVA %</label><input id="g_tva" type="number" inputmode="decimal" value="21"></div>
       </div>
       <label>Valabilitate oferta (zile)</label><input id="g_valab" type="number" value="15">
       <label>Mentiuni in subsolul ofertei</label><textarea id="g_mentiuni" rows="2">Garantie conform producatorului. Termen de livrare: la confirmarea comenzii.</textarea>
-    </details>
   </div>
+
+  <div class="meta" style="padding:0 4px 12px">Modificarile se salveaza automat.</div>
+</div>
+<div id="sec_oferta">
+  <div class="card" style="padding:8px 12px">Firma: <b id="firmaCurName"></b> <button class="mini" onclick="Android && Android.showFirma ? Android.showFirma() : showSection('firma')">Schimba</button></div>
+
 
   <div class="card">
     <h2>Client</h2>
@@ -119,6 +125,7 @@
 
 </div>
 
+</div>
 <div id="doc"></div>
 
 <script>
@@ -140,6 +147,12 @@ function esc(s){ return String(s||'').replace(/[&<>"]/g, c => ({'&':'&amp;','<':
 function F(k){ return $('f_'+k).value; }
 function G(k){ return $('g_'+k).value; }
 
+function showSection(n){
+  $('sec_firma').style.display = n==='firma' ? '' : 'none';
+  $('sec_oferta').style.display = n==='firma' ? 'none' : '';
+  if (n !== 'firma') render();
+  window.scrollTo(0,0);
+}
 function fillFirmaSel(){
   $('firmaSel').innerHTML = Object.keys(firme).map(k => `<option value="${k}" ${k===firmaCur?'selected':''}>${esc(firme[k].nume)}</option>`).join('');
 }
@@ -218,6 +231,7 @@ function calc(){
     const p = pretClient(it);
     m.textContent = `Pret client: ${lei(p)}/buc fara TVA  ·  Valoare: ${lei(p*num(it.cant))}`;
   });
+  if ($('firmaCurName')) $('firmaCurName').textContent = F('nume') || '(necompletat)';
   const t = totals();
   $('t_achiz').textContent = lei(t.achiz); $('t_prod').textContent = lei(t.prod);
   $('t_man').textContent = lei(t.man); $('t_fara').textContent = lei(t.fara);

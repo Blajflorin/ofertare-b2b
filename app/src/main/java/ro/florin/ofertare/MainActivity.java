@@ -39,7 +39,7 @@ public class MainActivity extends Activity {
 
     private WebView b2b;
     private WebView oferta;
-    private Button tabB2b, tabOferta, addBtn;
+    private Button tabB2b, tabOferta, tabFirma, addBtn;
     private boolean showingB2b = true;
 
     @Override
@@ -55,8 +55,10 @@ public class MainActivity extends Activity {
         tabs.setBackgroundColor(Color.parseColor("#1F2937"));
         tabB2b = makeTab("B2B Telesystem");
         tabOferta = makeTab("Oferta");
+        tabFirma = makeTab("Firma");
         tabs.addView(tabB2b, new LinearLayout.LayoutParams(0, dp(48), 1));
         tabs.addView(tabOferta, new LinearLayout.LayoutParams(0, dp(48), 1));
+        tabs.addView(tabFirma, new LinearLayout.LayoutParams(0, dp(48), 1));
         root.addView(tabs);
 
         FrameLayout content = new FrameLayout(this);
@@ -92,9 +94,10 @@ public class MainActivity extends Activity {
         content.addView(addBtn, lp);
         addBtn.setOnClickListener(v -> grabSelection());
 
-        tabB2b.setOnClickListener(v -> show(true));
-        tabOferta.setOnClickListener(v -> show(false));
-        show(true);
+        tabB2b.setOnClickListener(v -> show(0));
+        tabOferta.setOnClickListener(v -> show(1));
+        tabFirma.setOnClickListener(v -> show(2));
+        show(0);
 
         setContentView(root);
     }
@@ -121,18 +124,23 @@ public class MainActivity extends Activity {
         w.setWebChromeClient(new WebChromeClient());
     }
 
-    private void show(boolean b2bTab) {
-        showingB2b = b2bTab;
-        b2b.setVisibility(b2bTab ? View.VISIBLE : View.GONE);
-        oferta.setVisibility(b2bTab ? View.GONE : View.VISIBLE);
-        addBtn.setVisibility(b2bTab ? View.VISIBLE : View.GONE);
-        tabB2b.setBackgroundColor(b2bTab ? Color.parseColor("#DC2626") : Color.TRANSPARENT);
-        tabOferta.setBackgroundColor(b2bTab ? Color.TRANSPARENT : Color.parseColor("#DC2626"));
-        if (!b2bTab) oferta.evaluateJavascript("window.render && render()", null);
+    /** 0 = B2B, 1 = Oferta, 2 = Firma */
+    private void show(int tab) {
+        showingB2b = tab == 0;
+        b2b.setVisibility(tab == 0 ? View.VISIBLE : View.GONE);
+        oferta.setVisibility(tab == 0 ? View.GONE : View.VISIBLE);
+        addBtn.setVisibility(tab == 0 ? View.VISIBLE : View.GONE);
+        int red = Color.parseColor("#DC2626");
+        tabB2b.setBackgroundColor(tab == 0 ? red : Color.TRANSPARENT);
+        tabOferta.setBackgroundColor(tab == 1 ? red : Color.TRANSPARENT);
+        tabFirma.setBackgroundColor(tab == 2 ? red : Color.TRANSPARENT);
+        if (tab == 1) oferta.evaluateJavascript("window.showSection && showSection('oferta')", null);
+        if (tab == 2) oferta.evaluateJavascript("window.showSection && showSection('firma')", null);
     }
 
     /** Citeste produsul de pe pagina B2B deschisa (assets/extract.js). */
     private void grabSelection() {
+        Toast.makeText(this, "Citesc produsul de pe pagina...", Toast.LENGTH_SHORT).show();
         String js;
         try (java.io.InputStream in = getAssets().open("extract.js")) {
             java.io.ByteArrayOutputStream bo = new java.io.ByteArrayOutputStream();
@@ -150,7 +158,9 @@ public class MainActivity extends Activity {
                     String json = new org.json.JSONArray("[" + value + "]").getString(0);
                     p = new JSONObject(json);
                 }
-            } catch (Exception ignored) { }
+            } catch (Exception e) {
+                Toast.makeText(this, "Nu am putut citi pagina, completeaza manual.", Toast.LENGTH_LONG).show();
+            }
             openAddDialog(p);
         });
     }
@@ -233,8 +243,13 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
+        public void showFirma() {
+            runOnUiThread(() -> show(2));
+        }
+
+        @JavascriptInterface
         public void openB2b() {
-            runOnUiThread(() -> show(true));
+            runOnUiThread(() -> show(0));
         }
     }
 
@@ -243,7 +258,7 @@ public class MainActivity extends Activity {
         if (showingB2b && b2b.canGoBack()) {
             b2b.goBack();
         } else if (!showingB2b) {
-            show(true);
+            show(0);
         } else {
             super.onBackPressed();
         }

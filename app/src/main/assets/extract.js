@@ -28,22 +28,22 @@
   // 2. Denumirea: titlul principal al paginii
   if (!r.denumire) {
     var h = document.querySelector('h1') || document.querySelector('h2');
-    r.denumire = clean(h ? h.innerText : '') ||
+    r.denumire = clean(h ? (h.innerText || h.textContent) : '') ||
       clean((document.querySelector('meta[property="og:title"]') || {}).content) || clean(document.title);
   }
 
-  var body = document.body ? document.body.innerText : '';
+  var body = document.body ? (document.body.innerText || document.body.textContent || '') : '';
 
   // 3. Codul produsului
   if (!r.cod) {
-    var m = body.match(/Cod(?:\s*produs|\s*articol)?\s*[:#]?\s*([A-Z0-9][A-Z0-9\-./_]{2,})/i);
+    var m = body.match(/[Cc]od(?:\s*[Pp]rodus|\s*[Aa]rticol)?\s*[:#]?\s*([A-Z0-9][A-Z0-9\-./_]{2,})/);
     if (m) r.cod = m[1];
   }
 
   // 4. Descrierea: blocul de descriere sau meta description, scurtat
   if (!r.descriere) {
     var dEl = document.querySelector('[class*="descri" i], [id*="descri" i], [class*="specif" i]');
-    var dTxt = dEl ? clean(dEl.innerText) : '';
+    var dTxt = dEl ? clean(dEl.innerText || dEl.textContent) : '';
     if (!dTxt) dTxt = clean((document.querySelector('meta[name="description"]') || {}).content);
     r.descriere = dTxt;
   }
