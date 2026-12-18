@@ -26,14 +26,12 @@ import android.widget.Toast;
 
 import org.json.JSONObject;
 
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 /**
  * Doua taburi:
  *  - B2B: platforma Telesystem intr-un browser inclus (sesiunea ramane salvata)
  *  - Oferta: pagina locala de ofertare (assets/oferta.html), cu PDF prin Print
- * Butonul "+ In oferta" din tabul B2B preia textul selectat (denumire / cod / pret).
+ * Butonul "+ In oferta" citeste produsul de pe pagina deschisa (denumire, cod, descriere, pret fara TVA).
  */
 public class MainActivity extends Activity {
 
@@ -133,52 +131,61 @@ public class MainActivity extends Activity {
         if (!b2bTab) oferta.evaluateJavascript("window.render && render()", null);
     }
 
-    /** Ia textul selectat pe pagina B2B si deschide fereastra de adaugare. */
+    /** Citeste produsul de pe pagina B2B deschisa (assets/extract.js). */
     private void grabSelection() {
-        b2b.evaluateJavascript("(window.getSelection()||'').toString()", value -> {
-            String sel = "";
+        String js;
+        try (java.io.InputStream in = getAssets().open("extract.js")) {
+            java.io.ByteArrayOutputStream bo = new java.io.ByteArrayOutputStream();
+            byte[] buf = new byte[4096]; int n;
+            while ((n = in.read(buf)) > 0) bo.write(buf, 0, n);
+            js = bo.toString("UTF-8");
+        } catch (Exception e) {
+            Toast.makeText(this, "Eroare extract.js", Toast.LENGTH_LONG).show();
+            return;
+        }
+        b2b.evaluateJavascript(js, value -> {
+            JSONObject p = new JSONObject();
             try {
                 if (value != null && !value.equals("null")) {
-                    sel = new org.json.JSONArray("[" + value + "]").getString(0);
+                    String json = new org.json.JSONArray("[" + value + "]").getString(0);
+                    p = new JSONObject(json);
                 }
             } catch (Exception ignored) { }
-            openAddDialog(sel.trim());
+            openAddDialog(p);
         });
     }
 
-    private void openAddDialog(String selection) {
+    private void openAddDialog(JSONObject p) {
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
         box.setPadding(dp(20), dp(8), dp(20), 0);
+        android.widget.ScrollView sv = new android.widget.ScrollView(this);
+        sv.addView(box);
 
+        EditText den = field(box, "Denumire", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE);
         EditText cod = field(box, "Cod produs", InputType.TYPE_CLASS_TEXT);
-        EditText den = field(box, "Denumire", InputType.TYPE_CLASS_TEXT);
-        EditText pret = field(box, "Pret achizitie fara TVA (lei)",
+        EditText desc = field(box, "Descriere scurta", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE);
+        String sursa = p.optString("pretSursa", "");
+        EditText pret = field(box, "Pret achizitie fara TVA (lei)" + (sursa.isEmpty() ? "" : " – " + sursa),
                 InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
         EditText cant = field(box, "Cantitate", InputType.TYPE_CLASS_NUMBER);
-        cant.setText("1");
 
-        if (!selection.isEmpty()) {
-            String firstLine = selection.split("\\n")[0].trim();
-            den.setText(firstLine.length() > 120 ? firstLine.substring(0, 120) : firstLine);
-            String p = findPrice(selection);
-            if (p != null) pret.setText(p);
-            String c = findCode(selection);
-            if (c != null) cod.setText(c);
-        } else {
-            Toast.makeText(this,
-                    "Sfat: selecteaza intai textul produsului (denumire + pret), apoi apasa butonul.",
-                    Toast.LENGTH_LONG).show();
-        }
+        den.setText(p.optString("denumire", ""));
+        cod.setText(p.optString("cod", ""));
+        desc.setText(p.optString("descriere", ""));
+        double pv = p.optDouble("pretFaraTva", 0);
+        if (pv > 0) pret.setText(String.valueOf(pv));
+        cant.setText("1");
 
         new AlertDialog.Builder(this)
                 .setTitle("Adauga in oferta")
-                .setView(box)
+                .setView(sv)
                 .setPositiveButton("Adauga", (d, w) -> {
                     try {
                         JSONObject o = new JSONObject();
                         o.put("cod", cod.getText().toString().trim());
                         o.put("denumire", den.getText().toString().trim());
+                        o.put("descriere", desc.getText().toString().trim());
                         o.put("achizitie", parseNum(pret.getText().toString()));
                         o.put("cant", Math.max(1, parseNum(cant.getText().toString())));
                         oferta.evaluateJavascript("addItem(" + o + ")", null);
@@ -200,23 +207,6 @@ public class MainActivity extends Activity {
         e.setInputType(type);
         box.addView(e);
         return e;
-    }
-
-    /** Cauta un pret de forma 1.234,56 / 1234.56 / 179 lei in textul selectat. */
-    private static String findPrice(String s) {
-        Matcher m = Pattern.compile("(\\d{1,3}(?:[.\\s]\\d{3})*(?:[.,]\\d{1,2})?|\\d+(?:[.,]\\d{1,2})?)\\s*(?:lei|ron|RON|Lei)")
-                .matcher(s);
-        String last = null;
-        while (m.find()) last = m.group(1);
-        if (last == null) return null;
-        return String.valueOf(parseNum(last));
-    }
-
-    /** Cauta un cod de produs (ex. "Cod produs: IPC2122LB" sau un cuvant cu litere+cifre). */
-    private static String findCode(String s) {
-        Matcher m = Pattern.compile("(?i)cod(?:\\s*produs)?\\s*[:#]?\\s*([A-Z0-9][A-Z0-9\\-./]{3,})").matcher(s);
-        if (m.find()) return m.group(1);
-        return null;
     }
 
     static double parseNum(String s) {

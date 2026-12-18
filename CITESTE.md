@@ -8,11 +8,11 @@ Aplicatia are doua taburi:
 ## Cum folosesti aplicatia
 
 1. In tabul **B2B**, cauti produsul.
-2. **Selectezi cu degetul** textul produsului: denumirea, codul si pretul.
-3. Apesi butonul rosu **„+ In oferta”**. Aplicatia completeaza singura denumirea, codul si pretul din textul selectat. Verifici datele si apesi **Adauga**.
+2. Deschizi pagina produsului si apesi butonul rosu **„+ In oferta”**. Aplicatia citeste singura de pe pagina denumirea, codul, o descriere scurta si pretul fara TVA. Verifici datele si apesi **Adauga**.
+   Daca esti pe o lista de produse, selectezi intai cu degetul randul produsului, apoi apesi butonul.
 4. In tabul **Oferta** pui clientul, adaosul si manopera, apoi apesi **PDF / Print**, apoi **Salvare ca PDF**.
 
-Setarile firmei (nume, CUI, adresa, adaos implicit, TVA) le completezi o singura data, la **Setari firma**.
+In tabul Oferta alegi firma ofertanta: **CCTV Brasov SRL** sau **3D Ceramiche S.R.L.**. Datele fiecarei firme (CUI, Reg. Com., adresa, IBAN, telefon) le completezi o singura data, la **Datele firmei selectate**, iar aplicatia le tine minte.
 
 ## Cum obtii APK-ul fara Android Studio (cu GitHub)
 

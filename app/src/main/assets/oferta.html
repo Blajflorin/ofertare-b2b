@@ -45,24 +45,34 @@
 <div class="noprint">
 
   <div class="card">
-    <details id="setari">
-      <summary>Setari firma (se salveaza)</summary>
-      <label>Firma</label><input id="f_nume" placeholder="ex. CCTV Brasov SRL">
+    <h2>Firma ofertanta</h2>
+    <select id="firmaSel" onchange="selectFirma(this.value)"></select>
+    <details id="setari" style="margin-top:8px">
+      <summary>Datele firmei selectate (se salveaza)</summary>
+      <label>Denumire</label><input id="f_nume">
       <div class="row">
-        <div><label>CUI</label><input id="f_cui"></div>
+        <div><label>CUI / CIF</label><input id="f_cui"></div>
         <div><label>Nr. Reg. Com.</label><input id="f_rc"></div>
       </div>
-      <label>Adresa</label><input id="f_adresa">
+      <label>Adresa sediu</label><input id="f_adresa">
       <div class="row">
         <div><label>Telefon</label><input id="f_tel"></div>
         <div><label>Email</label><input id="f_email"></div>
       </div>
       <div class="row">
-        <div><label>Adaos implicit %</label><input id="f_adaos" type="number" inputmode="decimal" value="30"></div>
-        <div><label>TVA %</label><input id="f_tva" type="number" inputmode="decimal" value="21"></div>
+        <div><label>IBAN</label><input id="f_iban"></div>
+        <div><label>Banca</label><input id="f_banca"></div>
       </div>
-      <label>Valabilitate oferta (zile)</label><input id="f_valab" type="number" value="15">
-      <label>Mentiuni in subsolul ofertei</label><textarea id="f_mentiuni" rows="2">Preturile includ TVA. Garantie conform producatorului.</textarea>
+      <label>Persoana de contact / semnatura</label><input id="f_contact">
+    </details>
+    <details style="margin-top:8px">
+      <summary>Setari oferta</summary>
+      <div class="row">
+        <div><label>Adaos implicit %</label><input id="g_adaos" type="number" inputmode="decimal" value="30"></div>
+        <div><label>TVA %</label><input id="g_tva" type="number" inputmode="decimal" value="21"></div>
+      </div>
+      <label>Valabilitate oferta (zile)</label><input id="g_valab" type="number" value="15">
+      <label>Mentiuni in subsolul ofertei</label><textarea id="g_mentiuni" rows="2">Garantie conform producatorului. Termen de livrare: la confirmarea comenzii.</textarea>
     </details>
   </div>
 
@@ -112,55 +122,74 @@
 <div id="doc"></div>
 
 <script>
-const LS_FIRMA = 'ofertare_firma', LS_OFERTA = 'ofertare_curenta';
-const firmaFields = ['nume','cui','rc','adresa','tel','email','adaos','tva','valab','mentiuni'];
+const LS_FIRME = 'ofertare_firme', LS_GLOBAL = 'ofertare_setari', LS_OFERTA = 'ofertare_curenta';
+const firmaFields = ['nume','cui','rc','adresa','tel','email','iban','banca','contact'];
+const globalFields = ['adaos','tva','valab','mentiuni'];
 const ofertaFields = ['c_nume','c_adresa','c_titlu','m_desc','m_val'];
+const FIRME_IMPLICITE = {
+  cctv: { nume: 'CCTV Brasov SRL', cui: '', rc: '', adresa: '', tel: '', email: '', iban: '', banca: '', contact: 'Blaj Florin-Romeo' },
+  ceramiche: { nume: '3D Ceramiche S.R.L.', cui: 'RO26118035', rc: '', adresa: 'Str. Garii nr. 38, Bod, jud. Brasov', tel: '', email: '', iban: '', banca: '', contact: 'Blaj Florin-Romeo, administrator' }
+};
+let firme = JSON.parse(JSON.stringify(FIRME_IMPLICITE)), firmaCur = 'cctv';
 let state = { items: [], nr: 1 };
 
 function $(id){ return document.getElementById(id); }
 function num(v){ v = parseFloat(String(v).replace(',', '.')); return isNaN(v) ? 0 : v; }
 function lei(v){ return v.toLocaleString('ro-RO', {minimumFractionDigits:2, maximumFractionDigits:2}) + ' lei'; }
 function esc(s){ return String(s||'').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+function F(k){ return $('f_'+k).value; }
+function G(k){ return $('g_'+k).value; }
 
+function fillFirmaSel(){
+  $('firmaSel').innerHTML = Object.keys(firme).map(k => `<option value="${k}" ${k===firmaCur?'selected':''}>${esc(firme[k].nume)}</option>`).join('');
+}
+function selectFirma(k){
+  firmaCur = k; const f = firme[k] || {};
+  firmaFields.forEach(x => $('f_'+x).value = f[x] || '');
+  save(); calc();
+}
 function load(){
   try {
-    const f = JSON.parse(localStorage.getItem(LS_FIRMA) || '{}');
-    firmaFields.forEach(k => { if (f[k] !== undefined) $('f_'+k).value = f[k]; });
+    const fs = JSON.parse(localStorage.getItem(LS_FIRME) || 'null');
+    if (fs && fs.firme) { firme = Object.assign(JSON.parse(JSON.stringify(FIRME_IMPLICITE)), fs.firme); firmaCur = fs.cur || 'cctv'; }
+    const g = JSON.parse(localStorage.getItem(LS_GLOBAL) || '{}');
+    globalFields.forEach(k => { if (g[k] !== undefined) $('g_'+k).value = g[k]; });
     const o = JSON.parse(localStorage.getItem(LS_OFERTA) || 'null');
-    if (o) {
-      state = o.state || state;
-      ofertaFields.forEach(k => { if (o[k] !== undefined) $(k).value = o[k]; });
-    }
+    if (o) { state = o.state || state; ofertaFields.forEach(k => { if (o[k] !== undefined) $(k).value = o[k]; }); }
   } catch(e) {}
-  if (!$('f_nume').value) $('setari').open = true;
+  fillFirmaSel();
+  const f = firme[firmaCur]; firmaFields.forEach(x => $('f_'+x).value = f[x] || '');
 }
 function save(){
   try {
-    const f = {}; firmaFields.forEach(k => f[k] = $('f_'+k).value);
-    localStorage.setItem(LS_FIRMA, JSON.stringify(f));
+    const f = {}; firmaFields.forEach(k => f[k] = F(k)); firme[firmaCur] = f;
+    localStorage.setItem(LS_FIRME, JSON.stringify({ firme, cur: firmaCur }));
+    const g = {}; globalFields.forEach(k => g[k] = G(k));
+    localStorage.setItem(LS_GLOBAL, JSON.stringify(g));
     const o = { state }; ofertaFields.forEach(k => o[k] = $(k).value);
     localStorage.setItem(LS_OFERTA, JSON.stringify(o));
   } catch(e) {}
 }
 
 function pretClient(it){
-  const adaos = (it.adaos === '' || it.adaos === undefined) ? num($('f_adaos').value) : num(it.adaos);
+  const adaos = (it.adaos === '' || it.adaos === undefined) ? num(G('adaos')) : num(it.adaos);
   return num(it.achizitie) * (1 + adaos/100);
 }
 
 /* Apelat din Android dupa "+ In oferta" */
 function addItem(o){
-  state.items.push({ cod: o.cod||'', denumire: o.denumire||'', achizitie: num(o.achizitie), cant: num(o.cant)||1, adaos: '' });
+  state.items.push({ cod: o.cod||'', denumire: o.denumire||'', descriere: o.descriere||'', achizitie: num(o.achizitie), cant: num(o.cant)||1, adaos: '' });
   render();
 }
 function addManual(){ addItem({denumire:'Produs nou', achizitie:0, cant:1}); }
 function delItem(i){ state.items.splice(i,1); render(); }
-function upd(i, k, v){ state.items[i][k] = (k==='cod'||k==='denumire'||k==='adaos') ? v : num(v); calc(); }
+function upd(i, k, v){ state.items[i][k] = (k==='cod'||k==='denumire'||k==='descriere'||k==='adaos') ? v : num(v); calc(); }
 
 function render(){
   $('items').innerHTML = state.items.length ? state.items.map((it,i) => `
     <div class="item">
       <input value="${esc(it.denumire)}" oninput="upd(${i},'denumire',this.value)" style="font-weight:600">
+      <label>Descriere scurta</label><textarea rows="2" oninput="upd(${i},'descriere',this.value)">${esc(it.descriere)}</textarea>
       <div class="row">
         <div><label>Cod</label><input value="${esc(it.cod)}" oninput="upd(${i},'cod',this.value)"></div>
         <div style="flex:.5"><label>Cant.</label><input type="number" inputmode="decimal" value="${it.cant}" oninput="upd(${i},'cant',this.value)"></div>
@@ -176,7 +205,7 @@ function render(){
 }
 
 function totals(){
-  const tvaP = num($('f_tva').value);
+  const tvaP = num(G('tva'));
   let achiz = 0, prod = 0;
   state.items.forEach(it => { achiz += num(it.achizitie)*num(it.cant); prod += pretClient(it)*num(it.cant); });
   const man = num($('m_val').value), fara = prod + man, tva = fara*tvaP/100;
@@ -202,7 +231,7 @@ function buildDoc(){
   const data = azi.toLocaleDateString('ro-RO');
   const rows = state.items.map((it,i) => {
     const p = pretClient(it), q = num(it.cant), pt = p*(1+tvaP/100);
-    return `<tr><td>${i+1}</td><td>${esc(it.denumire)}${it.cod?'<br><small>Cod: '+esc(it.cod)+'</small>':''}</td>
+    return `<tr><td>${i+1}</td><td><b>${esc(it.denumire)}</b>${it.descriere?'<br><small>'+esc(it.descriere)+'</small>':''}${it.cod?'<br><small>Cod: '+esc(it.cod)+'</small>':''}</td>
       <td class="r">${q}</td><td class="r">${lei(pt)}</td><td class="r">${lei(pt*q)}</td></tr>`;
   });
   if (t.man > 0) {
@@ -211,12 +240,13 @@ function buildDoc(){
   }
   $('doc').innerHTML = `
     <div class="hdr">
-      <div><b>${esc($('f_nume').value)}</b><br>
-        ${$('f_cui').value?'CUI: '+esc($('f_cui').value)+'<br>':''}
-        ${$('f_rc').value?'Reg. Com.: '+esc($('f_rc').value)+'<br>':''}
-        ${esc($('f_adresa').value)}<br>
-        ${esc($('f_tel').value)} ${$('f_email').value?'· '+esc($('f_email').value):''}</div>
-      <div style="text-align:right">Data: ${data}<br>Oferta nr. ${state.nr}<br>Valabila ${esc($('f_valab').value)} zile</div>
+      <div><b>${esc(F('nume'))}</b><br>
+        ${F('cui')?'CUI: '+esc(F('cui'))+'<br>':''}
+        ${F('rc')?'Reg. Com.: '+esc(F('rc'))+'<br>':''}
+        ${F('adresa')?esc(F('adresa'))+'<br>':''}
+        ${F('iban')?'IBAN: '+esc(F('iban'))+(F('banca')?' – '+esc(F('banca')):'')+'<br>':''}
+        ${esc(F('tel'))} ${F('email')?'· '+esc(F('email')):''}</div>
+      <div style="text-align:right">Data: ${data}<br>Oferta nr. ${state.nr}<br>Valabila ${esc(G('valab'))} zile</div>
     </div>
     <h1>OFERTA DE PRET${$('c_titlu').value?' – '+esc($('c_titlu').value):''}</h1>
     <p>Catre: <b>${esc($('c_nume').value)}</b>${$('c_adresa').value?'<br>Locatie: '+esc($('c_adresa').value):''}</p>
@@ -229,7 +259,8 @@ function buildDoc(){
       <tr><td class="r">TVA ${tvaP}%:</td><td class="r">${lei(t.tva)}</td></tr>
       <tr><td class="r"><b>TOTAL CU TVA:</b></td><td class="r"><b>${lei(t.total)}</b></td></tr>
     </table>
-    <p style="margin-top:16pt;font-size:9pt">${esc($('f_mentiuni').value)}</p>`;
+    <p style="margin-top:16pt;font-size:9pt">${esc(G('mentiuni'))}</p>
+    ${F('contact')?'<p style="margin-top:24pt">Intocmit: '+esc(F('contact'))+'</p>':''}`;
 }
 
 function printPdf(){
@@ -246,7 +277,7 @@ function newOffer(){
   render();
 }
 
-document.addEventListener('input', e => { if (e.target.id && (e.target.id.startsWith('f_') || ofertaFields.includes(e.target.id))) calc(); });
+document.addEventListener('input', e => { const id = e.target.id||''; if (id.startsWith('f_') || id.startsWith('g_') || ofertaFields.includes(id)) { calc(); if (id==='f_nume') { save(); fillFirmaSel(); } } });
 load(); render();
 </script>
 </body>
