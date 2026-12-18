@@ -179,6 +179,13 @@ public class MainActivity extends Activity {
         EditText pret = field(box, "Pret achizitie fara TVA (lei)" + (sursa.isEmpty() ? "" : " – " + sursa),
                 InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
         EditText cant = field(box, "Cantitate", InputType.TYPE_CLASS_NUMBER);
+        android.widget.CheckBox cuPoza = new android.widget.CheckBox(this);
+        cuPoza.setText("Pune poza produsului in oferta");
+        boolean arePoza = !p.optString("poza", "").isEmpty();
+        cuPoza.setChecked(arePoza);
+        cuPoza.setEnabled(arePoza);
+        if (!arePoza) cuPoza.setText("Nu am gasit poza pe pagina");
+        box.addView(cuPoza);
 
         den.setText(p.optString("denumire", ""));
         cod.setText(p.optString("cod", ""));
@@ -196,6 +203,7 @@ public class MainActivity extends Activity {
                         o.put("cod", cod.getText().toString().trim());
                         o.put("denumire", den.getText().toString().trim());
                         o.put("descriere", desc.getText().toString().trim());
+                        if (cuPoza.isChecked()) o.put("poza", p.optString("poza", ""));
                         o.put("achizitie", parseNum(pret.getText().toString()));
                         o.put("cant", Math.max(1, parseNum(cant.getText().toString())));
                         oferta.evaluateJavascript("addItem(" + o + ")", null);

@@ -9,7 +9,27 @@
     var v = parseFloat(s); return isNaN(v) ? 0 : v;
   }
   var sel = clean((window.getSelection() || '').toString());
-  var r = { denumire: '', cod: '', descriere: '', pretFaraTva: 0, pretSursa: '', selectie: sel };
+  var r = { denumire: '', cod: '', descriere: '', pretFaraTva: 0, pretSursa: '', selectie: sel, poza: '' };
+
+  // Poza produsului: cea mai mare imagine de pe pagina (fara logo / iconite), micsorata la 160px
+  try {
+    var best = null, bestA = 0;
+    document.querySelectorAll('img').forEach(function (im) {
+      var src = im.currentSrc || im.src || ''; if (!src || /logo|icon|avatar|banner|flag|sprite/i.test(src)) return;
+      var w = im.naturalWidth || im.width, h = im.naturalHeight || im.height, a = w * h;
+      if (w >= 150 && h >= 150 && a > bestA) { best = im; bestA = a; }
+    });
+    var og = (document.querySelector('meta[property="og:image"]') || {}).content || '';
+    if (best) {
+      try {
+        var k = 160 / Math.max(best.naturalWidth, best.naturalHeight);
+        var cv = document.createElement('canvas'); cv.width = Math.round(best.naturalWidth * k); cv.height = Math.round(best.naturalHeight * k);
+        var cx = cv.getContext('2d'); cx.fillStyle = '#fff'; cx.fillRect(0, 0, cv.width, cv.height);
+        cx.drawImage(best, 0, 0, cv.width, cv.height);
+        r.poza = cv.toDataURL('image/jpeg', 0.8);
+      } catch (e) { r.poza = best.currentSrc || best.src; }
+    } else if (og) r.poza = og;
+  } catch (e) {}
 
   // 1. Date structurate (JSON-LD Product), daca pagina le are
   try {

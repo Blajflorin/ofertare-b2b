@@ -191,7 +191,7 @@ function pretClient(it){
 
 /* Apelat din Android dupa "+ In oferta" */
 function addItem(o){
-  state.items.push({ cod: o.cod||'', denumire: o.denumire||'', descriere: o.descriere||'', achizitie: num(o.achizitie), cant: num(o.cant)||1, adaos: '' });
+  state.items.push({ cod: o.cod||'', denumire: o.denumire||'', descriere: o.descriere||'', poza: o.poza||'', achizitie: num(o.achizitie), cant: num(o.cant)||1, adaos: '' });
   render();
 }
 function addManual(){ addItem({denumire:'Produs nou', achizitie:0, cant:1}); }
@@ -201,7 +201,8 @@ function upd(i, k, v){ state.items[i][k] = (k==='cod'||k==='denumire'||k==='desc
 function render(){
   $('items').innerHTML = state.items.length ? state.items.map((it,i) => `
     <div class="item">
-      <input value="${esc(it.denumire)}" oninput="upd(${i},'denumire',this.value)" style="font-weight:600">
+      <div style="display:flex;gap:8px;align-items:center">${it.poza?`<img src="${esc(it.poza)}" style="width:56px;height:56px;object-fit:contain;border:1px solid #eee;border-radius:6px;background:#fff">`:''}
+      <input value="${esc(it.denumire)}" oninput="upd(${i},'denumire',this.value)" style="font-weight:600"></div>
       <label>Descriere scurta</label><textarea rows="2" oninput="upd(${i},'descriere',this.value)">${esc(it.descriere)}</textarea>
       <div class="row">
         <div><label>Cod</label><input value="${esc(it.cod)}" oninput="upd(${i},'cod',this.value)"></div>
@@ -212,7 +213,7 @@ function render(){
         <div><label>Adaos % (gol = implicit)</label><input type="number" inputmode="decimal" value="${it.adaos}" oninput="upd(${i},'adaos',this.value)"></div>
       </div>
       <div class="meta" id="meta${i}"></div>
-      <button class="mini" onclick="delItem(${i})">Sterge</button>
+      <button class="mini" onclick="delItem(${i})">Sterge</button> ${it.poza?`<button class="mini" onclick="state.items[${i}].poza='';render()">Scoate poza</button>`:''}
     </div>`).join('') : '<div class="meta">Niciun produs. Deschide B2B, selecteaza produsul si apasa "+ In oferta".</div>';
   calc();
 }
@@ -245,12 +246,12 @@ function buildDoc(){
   const data = azi.toLocaleDateString('ro-RO');
   const rows = state.items.map((it,i) => {
     const p = pretClient(it), q = num(it.cant), pt = p*(1+tvaP/100);
-    return `<tr><td>${i+1}</td><td><b>${esc(it.denumire)}</b>${it.descriere?'<br><small>'+esc(it.descriere)+'</small>':''}${it.cod?'<br><small>Cod: '+esc(it.cod)+'</small>':''}</td>
+    return `<tr><td>${i+1}</td><td style="width:44pt;text-align:center">${it.poza?`<img src="${esc(it.poza)}" style="width:40pt;height:40pt;object-fit:contain">`:''}</td><td><b>${esc(it.denumire)}</b>${it.descriere?'<br><small>'+esc(it.descriere)+'</small>':''}${it.cod?'<br><small>Cod: '+esc(it.cod)+'</small>':''}</td>
       <td class="r">${q}</td><td class="r">${lei(pt)}</td><td class="r">${lei(pt*q)}</td></tr>`;
   });
   if (t.man > 0) {
     const pt = t.man*(1+tvaP/100);
-    rows.push(`<tr><td>${rows.length+1}</td><td>${esc($('m_desc').value)}</td><td class="r">1</td><td class="r">${lei(pt)}</td><td class="r">${lei(pt)}</td></tr>`);
+    rows.push(`<tr><td>${rows.length+1}</td><td></td><td>${esc($('m_desc').value)}</td><td class="r">1</td><td class="r">${lei(pt)}</td><td class="r">${lei(pt)}</td></tr>`);
   }
   $('doc').innerHTML = `
     <div class="hdr">
@@ -265,7 +266,7 @@ function buildDoc(){
     <h1>OFERTA DE PRET${$('c_titlu').value?' – '+esc($('c_titlu').value):''}</h1>
     <p>Catre: <b>${esc($('c_nume').value)}</b>${$('c_adresa').value?'<br>Locatie: '+esc($('c_adresa').value):''}</p>
     <table>
-      <tr><th>Nr.</th><th>Denumire</th><th>Cant.</th><th>Pret unitar cu TVA</th><th>Valoare cu TVA</th></tr>
+      <tr><th>Nr.</th><th>Foto</th><th>Denumire</th><th>Cant.</th><th>Pret unitar cu TVA</th><th>Valoare cu TVA</th></tr>
       ${rows.join('')}
     </table>
     <table class="tot" style="margin-top:8pt">
