@@ -50,7 +50,37 @@
   r.descriere = r.descriere.replace(/^descriere\s*:?\s*/i, '');
   if (r.descriere.length > 220) r.descriere = r.descriere.slice(0, 220).replace(/\s+\S*$/, '') + '…';
 
-  // 5. Pretul fara TVA: cautam toate preturile si contextul din jurul lor
+  // 5a. Telesystem: "Pretul tau: 679 ^25 Lei" (zecimalele sunt intr-un element separat)
+  function pretDupaEticheta(reEticheta) {
+    var w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, null), n, gasit = false, tok = [];
+    while ((n = w.nextNode())) {
+      var t = (n.nodeValue || '').trim(); if (!t) continue;
+      if (!gasit) { if (reEticheta.test(t)) { gasit = true; var rest = t.replace(reEticheta, '').replace(/^[\s:]+/, ''); if (!rest) continue; t = rest; } else continue; }
+      var parts = t.match(/[\d.,]+|lei/ig) || [];
+      for (var i = 0; i < parts.length; i++) {
+        if (/lei/i.test(parts[i])) { i = 99; break; }
+        tok.push(parts[i]);
+      }
+      if (i >= 99 || tok.length >= 2 || /lei/i.test(t)) break;
+      if (tok.length === 0 && t.length > 40) return 0;
+    }
+    if (!tok.length) return 0;
+    var intreg = tok[0], zec = tok[1];
+    if (/[,]\d{1,2}$/.test(intreg) || (!zec && /\.\d{2}$/.test(intreg) && !/\.\d{3}/.test(intreg))) return num(intreg);
+    intreg = intreg.replace(/[.,]/g, '');
+    return parseFloat(intreg + (zec && /^\d{1,2}$/.test(zec) ? '.' + zec : '')) || 0;
+  }
+  var faraTvaPagina = /nu\s+includ\s+tva|f[aă]r[aă]\s+tva/i.test(body);
+  var pt = 0;
+  try { pt = pretDupaEticheta(/pre[tț]ul\s+t[aă]u\s*:?/i) || pretDupaEticheta(/pre[tț]\s*(partener|net|achizi[tț]ie)\s*:?/i); } catch (e) {}
+  if (pt && !sel) {
+    var tv = body.match(/\+\s*([\d.,]+)\s*lei\s*\(?\s*timbru\s+verde/i), tvv = tv ? num(tv[1]) : 0;
+    r.pretFaraTva = Math.round((pt + tvv) * 100) / 100;
+    r.pretSursa = (faraTvaPagina ? 'Pretul tau fara TVA' : 'Pretul tau – verifica TVA') + (tvv ? ' + ' + tvv.toFixed(2).replace('.', ',') + ' timbru verde' : '');
+    return JSON.stringify(r);
+  }
+
+  // 5b. Varianta generala: cautam toate preturile si contextul din jurul lor
   var text = sel || body;
   var re = /(\d{1,3}(?:[.\s]\d{3})*(?:,\d{1,2})|\d+(?:[.,]\d{1,2})?)\s*(?:lei|ron)\b/ig;
   var c, best = null, cuTva = null, first = null;
