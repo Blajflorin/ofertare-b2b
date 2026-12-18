@@ -97,7 +97,9 @@
   var mc = r.denumire.match(/\s*[-–]?\s*Cod\s*produs\s*:?\s*([A-Z0-9][A-Z0-9\-./_]+)/i);
   if (mc) { r.cod = mc[1]; r.denumire = r.denumire.slice(0, mc.index).trim(); }
   r.denumire = r.denumire.replace(/\s*[-–]\s*$/, '');
-  r.descriere = r.descriere.replace(/^model\s*\/\s*produc[aă]tor\s*\S+(\s*\([^)]*\))?\s*/i, '');
+  var brand = (r.denumire.match(/\s[-–]\s([^-–]+)$/) || [])[1];
+  if (brand) r.descriere = r.descriere.replace(new RegExp('^(model\\s*\\/\\s*)?produc[aă]tor\\s*' + brand.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(\\s*\\([^)]*\\))?\\s*', 'i'), '');
+  r.descriere = r.descriere.replace(/^(model\s*\/\s*)?produc[aă]tor\s*\S+(\s*\([^)]*\))?\s*/i, '');
   var faraTvaPagina = /nu\s+includ\s+tva|f[aă]r[aă]\s+tva/i.test(body);
   var pt = 0;
   try { pt = pretDupaEticheta(/pre[tț](ul)?\s+(special\s+pentru\s+tine|t[aă]u|promo[tț]ional|redus)\s*:?/i) || pretDupaEticheta(/pre[tț]\s*(partener|net|achizi[tț]ie)\s*:?/i); } catch (e) {}
@@ -115,6 +117,7 @@
   while ((c = re.exec(text)) !== null) {
     var ctx = text.slice(Math.max(0, c.index - 60), c.index + c[0].length + 25).toLowerCase();
     var v = num(c[1]); if (!v) continue;
+    if (/transport|comenzil|mai\s+mare\s+de|minim|timbru|prp/.test(ctx)) continue;
     if (!first) first = v;
     if (/f[aă]r[aă]\s*tva|pre[tț]\s*(partener|net|achizi)|\bnet\b/.test(ctx)) { if (!best) best = v; }
     else if (/cu\s*tva|tva\s*inclus|incl/.test(ctx)) { if (!cuTva) cuTva = v; }
