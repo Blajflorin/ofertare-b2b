@@ -9,6 +9,12 @@
         android:theme="@android:style/Theme.Material.Light.NoActionBar"
         android:usesCleartextTraffic="false">
 
+        <provider
+            android:name=".PdfProvider"
+            android:authorities="${applicationId}.pdf"
+            android:exported="false"
+            android:grantUriPermissions="true" />
+
         <activity
             android:name=".MainActivity"
             android:exported="true"

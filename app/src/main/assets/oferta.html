@@ -146,7 +146,8 @@
     </table>
     <div class="actions" style="margin-top:10px">
       <button class="sec" onclick="preview()">Previzualizare A4</button>
-      <button onclick="printPdf()">PDF / Print</button>
+      <button onclick="sharePdf()">Trimite PDF (WhatsApp / email)</button>
+      <button class="sec" onclick="printPdf()">PDF / Print</button>
       <button class="sec" onclick="saveOffer()">Salveaza oferta</button>
       <button class="sec" onclick="newOffer()">Oferta noua</button>
     </div>
@@ -156,7 +157,7 @@
 
 </div>
 <div id="doc"></div>
-<div id="pvbar"><button class="sec" onclick="closePreview()">Inapoi la oferta</button><button onclick="printPdf()">PDF / Print</button></div>
+<div id="pvbar"><button class="sec" onclick="closePreview()">Inapoi</button><button onclick="sharePdf()">Trimite PDF</button><button class="sec" onclick="printPdf()">Print</button></div>
 
 <script src="config.js"></script>
 <script>
@@ -330,6 +331,29 @@ function preview(){
   window.scrollTo(0,0);
 }
 function closePreview(){ document.body.classList.remove('pv'); $('doc').style.zoom = ''; }
+const PDF_CSS = `
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: #fff; }
+  body { width: 794px; padding: 48px 40px; font-family: Roboto, Arial, sans-serif; color: #111; font-size: 11pt; }
+  h1 { font-size: 18pt; margin: 0 0 4pt; }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { border: 1px solid #999; padding: 4pt; font-size: 10pt; vertical-align: middle; }
+  th { background: #eee; }
+  .r { text-align: right; }
+  .hdr { display: flex; justify-content: space-between; margin-bottom: 12pt; }
+  .tot td { border: 0; }
+  small { font-size: 8.5pt; }`;
+function numeFisier(){
+  const c = $('c_nume').value.trim(), t = $('c_titlu').value.trim();
+  return 'Oferta ' + state.nr + (c ? ' ' + c : '') + (t ? ' - ' + t : '');
+}
+function sharePdf(){
+  if (!state.items.length && !num($('m_val').value)) { alert('Oferta nu are produse.'); return; }
+  buildDoc();
+  const html = '<!DOCTYPE html><html><head><meta charset="utf-8"><style>' + PDF_CSS + '</style></head><body>' + $('doc').innerHTML + '</body></html>';
+  if (window.Android && Android.sharePdf) Android.sharePdf(html, numeFisier());
+  else alert('Trimiterea merge doar din aplicatia de pe telefon.');
+}
 function printPdf(){
   buildDoc();
   const name = 'Oferta ' + state.nr + ' ' + ($('c_nume').value || '');

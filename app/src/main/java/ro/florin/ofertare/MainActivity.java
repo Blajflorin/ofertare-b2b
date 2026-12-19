@@ -39,11 +39,13 @@ public class MainActivity extends Activity {
 
     private WebView b2b;
     private WebView oferta;
+    private FrameLayout content;
     private Button tabB2b, tabOferta, tabFirma, addBtn;
     private boolean showingB2b = true;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
+        WebView.enableSlowWholeDocumentDraw();
         super.onCreate(savedInstanceState);
 
         LinearLayout root = new LinearLayout(this);
@@ -61,7 +63,7 @@ public class MainActivity extends Activity {
         tabs.addView(tabFirma, new LinearLayout.LayoutParams(0, dp(48), 1));
         root.addView(tabs);
 
-        FrameLayout content = new FrameLayout(this);
+        content = new FrameLayout(this);
         root.addView(content, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
 
@@ -251,6 +253,11 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
+        public void sharePdf(String html, String fileName) {
+            runOnUiThread(() -> makeAndSharePdf(html, fileName));
+        }
+
+        @JavascriptInterface
         public void showFirma() {
             runOnUiThread(() -> show(2));
         }
@@ -259,6 +266,93 @@ public class MainActivity extends Activity {
         public void openB2b() {
             runOnUiThread(() -> show(0));
         }
+    }
+
+    /**
+     * Randeaza oferta (A4, 794 px latime CSS) intr-un WebView ascuns,
+     * o deseneaza in pagini PDF A4 si deschide meniul "Trimite" (WhatsApp, email...).
+     */
+    private void makeAndSharePdf(String html, String fileName) {
+        Toast.makeText(this, "Generez PDF-ul...", Toast.LENGTH_SHORT).show();
+        final float density = getResources().getDisplayMetrics().density;
+        final int widthPx = Math.round(794 * density);
+        final WebView w = new WebView(this);
+        WebSettings s = w.getSettings();
+        s.setAllowFileAccess(true);
+        s.setUseWideViewPort(false);
+        s.setLoadWithOverviewMode(false);
+        s.setTextZoom(100);
+        w.setBackgroundColor(Color.WHITE);
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(widthPx, Math.round(1123 * density));
+        content.addView(w, 0, lp);   // sub celelalte ecrane, nu se vede
+        w.setWebViewClient(new WebViewClient() {
+            boolean done = false;
+            @Override
+            public void onPageFinished(WebView view, String url) {
+                if (done) return;
+                done = true;
+                view.postDelayed(() -> {
+                    int hPx = Math.max(Math.round(1123 * density), Math.round(view.getContentHeight() * density) + 4);
+                    FrameLayout.LayoutParams l2 = new FrameLayout.LayoutParams(widthPx, hPx);
+                    view.setLayoutParams(l2);
+                    view.postDelayed(() -> writePdf(view, widthPx, hPx, density, fileName), 500);
+                }, 700);
+            }
+        });
+        w.loadDataWithBaseURL("file:///android_asset/", html, "text/html", "UTF-8", null);
+    }
+
+    private void writePdf(WebView w, int widthPx, int heightPx, float density, String fileName) {
+        try {
+            if (w.getWidth() != widthPx || w.getHeight() != heightPx) {
+                w.measure(View.MeasureSpec.makeMeasureSpec(widthPx, View.MeasureSpec.EXACTLY),
+                        View.MeasureSpec.makeMeasureSpec(heightPx, View.MeasureSpec.EXACTLY));
+                w.layout(0, 0, widthPx, heightPx);
+            }
+            android.graphics.pdf.PdfDocument doc = new android.graphics.pdf.PdfDocument();
+            int pageW = 595, pageH = 842;               // A4 in puncte
+            float scale = pageW / (float) widthPx;
+            int pagePx = Math.round(pageH / scale);
+            // ultima bucata goala nu face pagina noua
+            int contentPx = Math.round(w.getContentHeight() * density);
+            int total = Math.max(1, (int) Math.ceil(Math.max(contentPx - 8, 1) / (double) pagePx));
+            for (int i = 0; i < total; i++) {
+                android.graphics.pdf.PdfDocument.Page page = doc.startPage(
+                        new android.graphics.pdf.PdfDocument.PageInfo.Builder(pageW, pageH, i + 1).create());
+                android.graphics.Canvas c = page.getCanvas();
+                c.drawColor(Color.WHITE);
+                c.scale(scale, scale);
+                c.translate(0, -i * pagePx);
+                c.clipRect(0, i * pagePx, widthPx, (i + 1) * pagePx);
+                w.draw(c);
+                doc.finishPage(page);
+            }
+            java.io.File f = new java.io.File(PdfProvider.dir(this), safeName(fileName) + ".pdf");
+            try (java.io.FileOutputStream out = new java.io.FileOutputStream(f)) {
+                doc.writeTo(out);
+            }
+            doc.close();
+            content.removeView(w);
+            w.destroy();
+
+            android.net.Uri uri = android.net.Uri.parse("content://" + getPackageName() + ".pdf/" + f.getName());
+            android.content.Intent send = new android.content.Intent(android.content.Intent.ACTION_SEND);
+            send.setType("application/pdf");
+            send.putExtra(android.content.Intent.EXTRA_STREAM, uri);
+            send.putExtra(android.content.Intent.EXTRA_SUBJECT, fileName);
+            send.setClipData(android.content.ClipData.newRawUri(fileName, uri));
+            send.addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            startActivity(android.content.Intent.createChooser(send, "Trimite oferta"));
+        } catch (Exception e) {
+            content.removeView(w);
+            Toast.makeText(this, "Nu am putut face PDF-ul: " + e.getMessage(), Toast.LENGTH_LONG).show();
+        }
+    }
+
+    private static String safeName(String s) {
+        String t = (s == null ? "" : s).replaceAll("[^\\p{L}\\p{N} _.-]", " ").replaceAll("\\s+", " ").trim();
+        if (t.isEmpty()) t = "Oferta";
+        return t.length() > 80 ? t.substring(0, 80) : t;
     }
 
     @Override
