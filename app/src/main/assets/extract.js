@@ -134,6 +134,23 @@
   var pd = [];
   try { pd = preturiDom().filter(function (x) { return !x.taiat && x.v > 0; }); } catch (e) {}
   if (pd.length && !sel) {
+    // doua preturi unde unul = celalalt + 21% TVA: cel mic e fara TVA (ex. 255,37 si 309,00)
+    var pereche = null;
+    pd.forEach(function (a) { pd.forEach(function (b) {
+      if (!pereche && b.v > a.v && Math.abs(a.v * 1.21 - b.v) <= 1) pereche = { fara: a.v, cu: b.v };
+    }); });
+    if (pereche && !sel) {
+      r.pretFaraTva = pereche.fara;
+      r.pretSursa = 'pret fara TVA (cu TVA: ' + pereche.cu.toFixed(2).replace('.', ',') + ')';
+      return JSON.stringify(r);
+    }
+    // Spy Shop logat ca partener: pretul tau (cel mai mic) e fara TVA; un singur pret = pret public cu TVA
+    var distincte = pd.map(function (x) { return x.v; }).filter(function (v, i, a) { return a.indexOf(v) === i; });
+    if (/spy-shop/i.test(location.host) && distincte.length >= 2 && !sel) {
+      r.pretFaraTva = Math.min.apply(null, distincte);
+      r.pretSursa = 'pretul tau de partener (presupus fara TVA – verifica)';
+      return JSON.stringify(r);
+    }
     var marcat = pd.filter(function (x) { return /f[aă]r[aă]\s*tva|pre[tț]\s*(partener|net|t[aă]u)|special/.test(x.ctx); })[0];
     var ales = marcat || pd.reduce(function (a, b) { return b.v < a.v ? b : a; });
     var fara = (marcat && /f[aă]r[aă]\s*tva/.test(marcat.ctx)) || faraTvaPagina;
