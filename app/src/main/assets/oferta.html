@@ -38,6 +38,22 @@
     #doc .hdr { display: flex; justify-content: space-between; margin-bottom: 12pt; }
     #doc .tot td { border: 0; }
   }
+
+  /* Previzualizare A4 in aplicatie */
+  body.pv { background: #9ca3af; padding: 0; }
+  body.pv .noprint { display: none !important; }
+  body.pv #doc { display: block; background: #fff; width: 794px; min-height: 1123px; padding: 48px 40px; margin: 0 auto 80px; box-shadow: 0 2px 10px rgba(0,0,0,.3); font-size: 11pt; transform-origin: top left; }
+  body.pv #doc h1 { font-size: 18pt; margin: 0 0 4pt; }
+  body.pv #doc table { width: 100%; border-collapse: collapse; }
+  body.pv #doc th, body.pv #doc td { border: 1px solid #999; padding: 4pt; font-size: 10pt; }
+  body.pv #doc th { background: #eee; }
+  body.pv #doc .r { text-align: right; }
+  body.pv #doc .hdr { display: flex; justify-content: space-between; margin-bottom: 12pt; }
+  body.pv #doc .tot td { border: 0; }
+  #pvbar { display: none; position: fixed; left: 0; right: 0; bottom: 0; background: #1F2937; padding: 10px; gap: 8px; justify-content: center; z-index: 9; }
+  body.pv #pvbar { display: flex; }
+  #pvwrap { overflow: hidden; }
+  @media print { #pvbar { display: none !important; } body.pv #doc { box-shadow: none; width: auto; min-height: 0; padding: 0; margin: 0; zoom: 1 !important; } body.pv { background: #fff; } }
 </style>
 </head>
 <body>
@@ -62,6 +78,10 @@
       <div class="row">
         <div><label>IBAN</label><input id="f_iban"></div>
         <div><label>Banca</label><input id="f_banca"></div>
+      </div>
+      <div class="row">
+        <div><label>Autorizatie / licenta IGPR</label><input id="f_igpr" placeholder="ex. Licenta IGPR nr. ..."></div>
+        <div><label>Autorizatie ISU</label><input id="f_isu" placeholder="ex. Autorizatie ISU nr. ..."></div>
       </div>
       <label>Persoana de contact / semnatura</label><input id="f_contact">
     </div>
@@ -118,6 +138,7 @@
       <tr><td>Profit estimat (fara TVA)</td><td id="t_profit"></td></tr>
     </table>
     <div class="actions" style="margin-top:10px">
+      <button class="sec" onclick="preview()">Previzualizare A4</button>
       <button onclick="printPdf()">PDF / Print</button>
       <button class="sec" onclick="newOffer()">Oferta noua</button>
     </div>
@@ -127,10 +148,11 @@
 
 </div>
 <div id="doc"></div>
+<div id="pvbar"><button class="sec" onclick="closePreview()">Inapoi la oferta</button><button onclick="printPdf()">PDF / Print</button></div>
 
 <script>
 const LS_FIRME = 'ofertare_firme', LS_GLOBAL = 'ofertare_setari', LS_OFERTA = 'ofertare_curenta';
-const firmaFields = ['nume','cui','rc','adresa','tel','email','iban','banca','contact'];
+const firmaFields = ['nume','cui','rc','adresa','tel','email','iban','banca','igpr','isu','contact'];
 const globalFields = ['adaos','tva','valab','mentiuni'];
 const ofertaFields = ['c_nume','c_adresa','c_titlu','m_desc','m_val'];
 const FIRME_IMPLICITE = {
@@ -260,6 +282,8 @@ function buildDoc(){
         ${F('rc')?'Reg. Com.: '+esc(F('rc'))+'<br>':''}
         ${F('adresa')?esc(F('adresa'))+'<br>':''}
         ${F('iban')?'IBAN: '+esc(F('iban'))+(F('banca')?' – '+esc(F('banca')):'')+'<br>':''}
+        ${F('igpr')?esc(F('igpr'))+'<br>':''}
+        ${F('isu')?esc(F('isu'))+'<br>':''}
         ${esc(F('tel'))} ${F('email')?'· '+esc(F('email')):''}</div>
       <div style="text-align:right">Data: ${data}<br>Oferta nr. ${state.nr}<br>Valabila ${esc(G('valab'))} zile</div>
     </div>
@@ -278,6 +302,14 @@ function buildDoc(){
     ${F('contact')?'<p style="margin-top:24pt">Intocmit: '+esc(F('contact'))+'</p>':''}`;
 }
 
+function preview(){
+  buildDoc();
+  document.body.classList.add('pv');
+  const z = Math.min(1, (window.innerWidth - 8) / 794);
+  $('doc').style.zoom = z;
+  window.scrollTo(0,0);
+}
+function closePreview(){ document.body.classList.remove('pv'); $('doc').style.zoom = ''; }
 function printPdf(){
   buildDoc();
   const name = 'Oferta ' + state.nr + ' ' + ($('c_nume').value || '');
