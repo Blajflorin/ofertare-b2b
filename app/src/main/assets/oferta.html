@@ -120,7 +120,7 @@
     <h2>Produse</h2>
     <div id="items"></div>
     <div class="actions" style="margin-top:8px">
-      <button class="sec" onclick="Android.openB2b()">Cauta in B2B</button>
+      <button class="sec" onclick="Android.openB2b()">Cauta la furnizor</button>
       <button class="sec" onclick="addManual()">+ Produs manual</button>
     </div>
   </div>
@@ -234,7 +234,7 @@ function pretClient(it){
 
 /* Apelat din Android dupa "+ In oferta" */
 function addItem(o){
-  state.items.push({ cod: o.cod||'', denumire: o.denumire||'', descriere: o.descriere||'', poza: o.poza||'', achizitie: num(o.achizitie), cant: num(o.cant)||1, adaos: '' });
+  state.items.push({ cod: o.cod||'', denumire: o.denumire||'', descriere: o.descriere||'', poza: o.poza||'', furnizor: o.furnizor||'', achizitie: num(o.achizitie), cant: num(o.cant)||1, adaos: '' });
   render();
 }
 function addManual(){ addItem({denumire:'Produs nou', achizitie:0, cant:1}); }
@@ -257,7 +257,7 @@ function render(){
       </div>
       <div class="meta" id="meta${i}"></div>
       <button class="mini" onclick="delItem(${i})">Sterge</button> ${it.poza?`<button class="mini" onclick="state.items[${i}].poza='';render()">Scoate poza</button>`:''}
-    </div>`).join('') : '<div class="meta">Niciun produs. Deschide B2B, selecteaza produsul si apasa "+ In oferta".</div>';
+    </div>`).join('') : '<div class="meta">Niciun produs. Deschide Telesystem sau Spy Shop, intra pe pagina produsului si apasa "+ In oferta".</div>';
   calc();
 }
 
@@ -273,7 +273,7 @@ function calc(){
   state.items.forEach((it,i) => {
     const m = $('meta'+i); if (!m) return;
     const p = pretClient(it);
-    m.textContent = `Pret client: ${lei(p)}/buc fara TVA  ·  Valoare: ${lei(p*num(it.cant))}`;
+    m.textContent = (it.furnizor ? 'Furnizor: ' + it.furnizor + '  ·  ' : '') + `Pret client: ${lei(p)}/buc fara TVA  ·  Valoare: ${lei(p*num(it.cant))}`;
   });
   if ($('firmaCurName')) $('firmaCurName').textContent = F('nume') || '(necompletat)';
   const t = totals();

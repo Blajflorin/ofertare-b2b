@@ -35,12 +35,15 @@ import org.json.JSONObject;
  */
 public class MainActivity extends Activity {
 
-    private static final String B2B_URL = "https://b2b.telesystem.ro";
+    private static final String[] FURNIZOR_URL = {"https://b2b.telesystem.ro", "https://www.spy-shop.ro"};
+    private static final String[] FURNIZOR_NUME = {"Telesystem", "Spy Shop"};
 
-    private WebView b2b;
+    private WebView b2b;            // furnizorul afisat acum
+    private final WebView[] furnizori = new WebView[2];
+    private int furnizorCur = 0;
     private WebView oferta;
     private FrameLayout content;
-    private Button tabB2b, tabOferta, tabFirma, addBtn;
+    private Button tabB2b, tabSpy, tabOferta, tabFirma, addBtn;
     private boolean showingB2b = true;
 
     @Override
@@ -55,10 +58,12 @@ public class MainActivity extends Activity {
         LinearLayout tabs = new LinearLayout(this);
         tabs.setOrientation(LinearLayout.HORIZONTAL);
         tabs.setBackgroundColor(Color.parseColor("#1F2937"));
-        tabB2b = makeTab("B2B Telesystem");
+        tabB2b = makeTab("Telesystem");
+        tabSpy = makeTab("Spy Shop");
         tabOferta = makeTab("Oferta");
         tabFirma = makeTab("Firma");
         tabs.addView(tabB2b, new LinearLayout.LayoutParams(0, dp(48), 1));
+        tabs.addView(tabSpy, new LinearLayout.LayoutParams(0, dp(48), 1));
         tabs.addView(tabOferta, new LinearLayout.LayoutParams(0, dp(48), 1));
         tabs.addView(tabFirma, new LinearLayout.LayoutParams(0, dp(48), 1));
         root.addView(tabs);
@@ -68,12 +73,17 @@ public class MainActivity extends Activity {
                 ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
 
         // Browserul B2B
-        b2b = new WebView(this);
-        setupWebView(b2b);
         CookieManager.getInstance().setAcceptCookie(true);
-        CookieManager.getInstance().setAcceptThirdPartyCookies(b2b, true);
-        b2b.loadUrl(B2B_URL);
-        content.addView(b2b);
+        for (int i = 0; i < furnizori.length; i++) {
+            WebView w = new WebView(this);
+            setupWebView(w);
+            CookieManager.getInstance().setAcceptThirdPartyCookies(w, true);
+            w.loadUrl(FURNIZOR_URL[i]);
+            content.addView(w);
+            furnizori[i] = w;
+        }
+        b2b = furnizori[0];
+        CookieManager.getInstance().setAcceptCookie(true);
 
         // Pagina de oferta
         oferta = new WebView(this);
@@ -97,8 +107,9 @@ public class MainActivity extends Activity {
         addBtn.setOnClickListener(v -> grabSelection());
 
         tabB2b.setOnClickListener(v -> show(0));
-        tabOferta.setOnClickListener(v -> show(1));
-        tabFirma.setOnClickListener(v -> show(2));
+        tabSpy.setOnClickListener(v -> show(1));
+        tabOferta.setOnClickListener(v -> show(2));
+        tabFirma.setOnClickListener(v -> show(3));
         show(0);
 
         setContentView(root);
@@ -126,18 +137,22 @@ public class MainActivity extends Activity {
         w.setWebChromeClient(new WebChromeClient());
     }
 
-    /** 0 = B2B, 1 = Oferta, 2 = Firma */
+    /** 0 = Telesystem, 1 = Spy Shop, 2 = Oferta, 3 = Firma */
     private void show(int tab) {
-        showingB2b = tab == 0;
-        b2b.setVisibility(tab == 0 ? View.VISIBLE : View.GONE);
-        oferta.setVisibility(tab == 0 ? View.GONE : View.VISIBLE);
-        addBtn.setVisibility(tab == 0 ? View.VISIBLE : View.GONE);
+        showingB2b = tab <= 1;
+        if (showingB2b) { furnizorCur = tab; b2b = furnizori[tab]; }
+        for (int i = 0; i < furnizori.length; i++)
+            furnizori[i].setVisibility(showingB2b && i == tab ? View.VISIBLE : View.GONE);
+        oferta.setVisibility(showingB2b ? View.GONE : View.VISIBLE);
+        addBtn.setVisibility(showingB2b ? View.VISIBLE : View.GONE);
+        addBtn.bringToFront();
         int red = Color.parseColor("#DC2626");
         tabB2b.setBackgroundColor(tab == 0 ? red : Color.TRANSPARENT);
-        tabOferta.setBackgroundColor(tab == 1 ? red : Color.TRANSPARENT);
-        tabFirma.setBackgroundColor(tab == 2 ? red : Color.TRANSPARENT);
-        if (tab == 1) oferta.evaluateJavascript("window.showSection && showSection('oferta')", null);
-        if (tab == 2) oferta.evaluateJavascript("window.showSection && showSection('firma')", null);
+        tabSpy.setBackgroundColor(tab == 1 ? red : Color.TRANSPARENT);
+        tabOferta.setBackgroundColor(tab == 2 ? red : Color.TRANSPARENT);
+        tabFirma.setBackgroundColor(tab == 3 ? red : Color.TRANSPARENT);
+        if (tab == 2) oferta.evaluateJavascript("window.showSection && showSection('oferta')", null);
+        if (tab == 3) oferta.evaluateJavascript("window.showSection && showSection('firma')", null);
     }
 
     /** Citeste produsul de pe pagina B2B deschisa (assets/extract.js). */
@@ -197,7 +212,7 @@ public class MainActivity extends Activity {
         cant.setText("1");
 
         new AlertDialog.Builder(this)
-                .setTitle("Adauga in oferta")
+                .setTitle("Adauga in oferta – " + FURNIZOR_NUME[furnizorCur])
                 .setView(sv)
                 .setPositiveButton("Adauga", (d, w) -> {
                     try {
@@ -208,6 +223,7 @@ public class MainActivity extends Activity {
                         if (cuPoza.isChecked()) o.put("poza", p.optString("poza", ""));
                         o.put("achizitie", parseNum(pret.getText().toString()));
                         o.put("cant", Math.max(1, parseNum(cant.getText().toString())));
+                        o.put("furnizor", FURNIZOR_NUME[furnizorCur]);
                         oferta.evaluateJavascript("addItem(" + o + ")", null);
                         Toast.makeText(this, "Adaugat in oferta", Toast.LENGTH_SHORT).show();
                     } catch (Exception e) {
@@ -259,12 +275,12 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public void showFirma() {
-            runOnUiThread(() -> show(2));
+            runOnUiThread(() -> show(3));
         }
 
         @JavascriptInterface
         public void openB2b() {
-            runOnUiThread(() -> show(0));
+            runOnUiThread(() -> show(furnizorCur));
         }
     }
 
@@ -360,7 +376,7 @@ public class MainActivity extends Activity {
         if (showingB2b && b2b.canGoBack()) {
             b2b.goBack();
         } else if (!showingB2b) {
-            show(0);
+            show(furnizorCur);
         } else {
             super.onBackPressed();
         }
