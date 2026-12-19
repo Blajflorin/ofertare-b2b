@@ -34,7 +34,7 @@
     #doc table { width: 100%; border-collapse: collapse; }
     #doc th, #doc td { border: 1px solid #999; padding: 4pt; font-size: 10pt; }
     #doc th { background: #eee; }
-    #doc .r { text-align: right; }
+    #doc .r { text-align: right; white-space: nowrap; }
     #doc .hdr { display: flex; justify-content: space-between; margin-bottom: 12pt; }
     #doc .tot td { border: 0; }
   }
@@ -47,7 +47,7 @@
   body.pv #doc table { width: 100%; border-collapse: collapse; }
   body.pv #doc th, body.pv #doc td { border: 1px solid #999; padding: 4pt; font-size: 10pt; }
   body.pv #doc th { background: #eee; }
-  body.pv #doc .r { text-align: right; }
+  body.pv #doc .r { text-align: right; white-space: nowrap; }
   body.pv #doc .hdr { display: flex; justify-content: space-between; margin-bottom: 12pt; }
   body.pv #doc .tot td { border: 0; }
   #pvbar { display: none; position: fixed; left: 0; right: 0; bottom: 0; background: #1F2937; padding: 10px; gap: 8px; justify-content: center; z-index: 9; }
@@ -288,13 +288,12 @@ function buildDoc(){
   const t = totals(), tvaP = t.tvaP, azi = new Date();
   const data = azi.toLocaleDateString('ro-RO');
   const rows = state.items.map((it,i) => {
-    const p = pretClient(it), q = num(it.cant), pt = p*(1+tvaP/100);
+    const p = pretClient(it), q = num(it.cant), val = p*q, tv = val*tvaP/100;
     return `<tr><td>${i+1}</td><td style="width:44pt;text-align:center">${it.poza?`<img src="${esc(it.poza)}" style="width:40pt;height:40pt;object-fit:contain">`:''}</td><td><b>${esc(it.denumire)}</b>${it.descriere?'<br><small>'+esc(it.descriere)+'</small>':''}${it.cod?'<br><small>Cod: '+esc(it.cod)+'</small>':''}</td>
-      <td class="r">${q}</td><td class="r">${lei(pt)}</td><td class="r">${lei(pt*q)}</td></tr>`;
+      <td class="r">${q}</td><td class="r">${lei(p)}</td><td class="r">${lei(val)}</td><td class="r">${lei(tv)}</td></tr>`;
   });
   if (t.man > 0) {
-    const pt = t.man*(1+tvaP/100);
-    rows.push(`<tr><td>${rows.length+1}</td><td></td><td>${esc($('m_desc').value)}</td><td class="r">1</td><td class="r">${lei(pt)}</td><td class="r">${lei(pt)}</td></tr>`);
+    rows.push(`<tr><td>${rows.length+1}</td><td></td><td>${esc($('m_desc').value)}</td><td class="r">1</td><td class="r">${lei(t.man)}</td><td class="r">${lei(t.man)}</td><td class="r">${lei(t.man*tvaP/100)}</td></tr>`);
   }
   $('doc').innerHTML = `
     <div class="hdr">
@@ -311,7 +310,7 @@ function buildDoc(){
     <h1>OFERTA DE PRET${$('c_titlu').value?' – '+esc($('c_titlu').value):''}</h1>
     <p>Catre: <b>${esc($('c_nume').value)}</b>${$('c_adresa').value?'<br>Locatie: '+esc($('c_adresa').value):''}</p>
     <table>
-      <tr><th>Nr.</th><th>Foto</th><th>Denumire</th><th>Cant.</th><th>Pret unitar cu TVA</th><th>Valoare cu TVA</th></tr>
+      <tr><th>Nr.</th><th>Foto</th><th>Denumire</th><th>Cant.</th><th>Pret unitar fara TVA</th><th>Valoare fara TVA</th><th>TVA ${tvaP}%</th></tr>
       ${rows.join('')}
     </table>
     <table class="tot" style="margin-top:8pt">
@@ -339,7 +338,7 @@ const PDF_CSS = `
   table { width: 100%; border-collapse: collapse; }
   th, td { border: 1px solid #999; padding: 4pt; font-size: 10pt; vertical-align: middle; }
   th { background: #eee; }
-  .r { text-align: right; }
+  .r { text-align: right; white-space: nowrap; }
   .hdr { display: flex; justify-content: space-between; margin-bottom: 12pt; }
   .tot td { border: 0; }
   small { font-size: 8.5pt; }`;
