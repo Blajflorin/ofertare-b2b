@@ -156,8 +156,8 @@ const firmaFields = ['nume','cui','rc','adresa','tel','email','iban','banca','ig
 const globalFields = ['adaos','tva','valab','mentiuni'];
 const ofertaFields = ['c_nume','c_adresa','c_titlu','m_desc','m_val'];
 const FIRME_IMPLICITE = {
-  cctv: { nume: 'CCTV Brasov SRL', cui: '', rc: '', adresa: '', tel: '', email: '', iban: '', banca: '', contact: 'Blaj Florin-Romeo' },
-  ceramiche: { nume: '3D Ceramiche S.R.L.', cui: 'RO26118035', rc: '', adresa: 'Str. Garii nr. 38, Bod, jud. Brasov', tel: '', email: '', iban: '', banca: '', contact: 'Blaj Florin-Romeo, administrator' }
+  cctv: { nume: 'CCTV BRAȘOV S.R.L.', cui: '', rc: '', adresa: 'Sânpetru, Com. Sânpetru, Str. Dobrogei 801 B, Jud. Brașov', tel: '0736117181', email: 'cctvbrasov@yahoo.com', iban: '', banca: '', igpr: 'Licență funcționare IGPR: 7295/T', isu: 'Autorizație ISU seria B Nr. 5258', contact: 'Blaj Florin-Romeo', logo: 'logo_cctv.jpg' },
+  ceramiche: { nume: '3D Ceramiche S.R.L.', cui: 'RO26118035', rc: '', adresa: 'Str. Gării nr. 38, Bod, jud. Brașov', tel: '', email: '', iban: '', banca: '', igpr: '', isu: '', contact: 'Blaj Florin-Romeo, administrator', logo: '' }
 };
 let firme = JSON.parse(JSON.stringify(FIRME_IMPLICITE)), firmaCur = 'cctv';
 let state = { items: [], nr: 1 };
@@ -186,7 +186,11 @@ function selectFirma(k){
 function load(){
   try {
     const fs = JSON.parse(localStorage.getItem(LS_FIRME) || 'null');
-    if (fs && fs.firme) { firme = Object.assign(JSON.parse(JSON.stringify(FIRME_IMPLICITE)), fs.firme); firmaCur = fs.cur || 'cctv'; }
+    if (fs && fs.firme) {
+      firme = Object.assign(JSON.parse(JSON.stringify(FIRME_IMPLICITE)), fs.firme); firmaCur = fs.cur || 'cctv';
+      Object.keys(FIRME_IMPLICITE).forEach(k => { const d = FIRME_IMPLICITE[k], f = firme[k];
+        Object.keys(d).forEach(x => { if (!f[x] || (x==='nume' && f[x]==='CCTV Brasov SRL')) f[x] = d[x]; }); });
+    }
     const g = JSON.parse(localStorage.getItem(LS_GLOBAL) || '{}');
     globalFields.forEach(k => { if (g[k] !== undefined) $('g_'+k).value = g[k]; });
     const o = JSON.parse(localStorage.getItem(LS_OFERTA) || 'null');
@@ -197,7 +201,7 @@ function load(){
 }
 function save(){
   try {
-    const f = {}; firmaFields.forEach(k => f[k] = F(k)); firme[firmaCur] = f;
+    const f = {}; firmaFields.forEach(k => f[k] = F(k)); f.logo = (firme[firmaCur]||{}).logo || ''; firme[firmaCur] = f;
     localStorage.setItem(LS_FIRME, JSON.stringify({ firme, cur: firmaCur }));
     const g = {}; globalFields.forEach(k => g[k] = G(k));
     localStorage.setItem(LS_GLOBAL, JSON.stringify(g));
@@ -277,14 +281,14 @@ function buildDoc(){
   }
   $('doc').innerHTML = `
     <div class="hdr">
-      <div><b>${esc(F('nume'))}</b><br>
+      <div style="display:flex;gap:12pt;align-items:center">${(firme[firmaCur]||{}).logo?`<img src="${esc(firme[firmaCur].logo)}" style="width:64pt;height:64pt;object-fit:contain">`:''}<div><b>${esc(F('nume'))}</b><br>
         ${F('cui')?'CUI: '+esc(F('cui'))+'<br>':''}
         ${F('rc')?'Reg. Com.: '+esc(F('rc'))+'<br>':''}
         ${F('adresa')?esc(F('adresa'))+'<br>':''}
         ${F('iban')?'IBAN: '+esc(F('iban'))+(F('banca')?' – '+esc(F('banca')):'')+'<br>':''}
         ${F('igpr')?esc(F('igpr'))+'<br>':''}
         ${F('isu')?esc(F('isu'))+'<br>':''}
-        ${esc(F('tel'))} ${F('email')?'· '+esc(F('email')):''}</div>
+        ${F('tel')?'Tel: '+esc(F('tel')):''} ${F('email')?'· '+esc(F('email')):''}</div></div>
       <div style="text-align:right">Data: ${data}<br>Oferta nr. ${state.nr}<br>Valabila ${esc(G('valab'))} zile</div>
     </div>
     <h1>OFERTA DE PRET${$('c_titlu').value?' – '+esc($('c_titlu').value):''}</h1>
