@@ -156,7 +156,7 @@ const firmaFields = ['nume','cui','rc','adresa','tel','email','iban','banca','ig
 const globalFields = ['adaos','tva','valab','mentiuni'];
 const ofertaFields = ['c_nume','c_adresa','c_titlu','m_desc','m_val'];
 const FIRME_IMPLICITE = {
-  cctv: { nume: 'CCTV BRAȘOV S.R.L.', cui: '', rc: '', adresa: 'Sânpetru, Com. Sânpetru, Str. Dobrogei 801 B, Jud. Brașov', tel: '0736117181', email: 'cctvbrasov@yahoo.com', iban: '', banca: '', igpr: 'Licență funcționare IGPR: 7295/T', isu: 'Autorizație ISU seria B Nr. 5258', contact: 'Blaj Florin-Romeo', logo: 'logo_cctv.jpg' },
+  cctv: { nume: 'CCTV BRAȘOV S.R.L.', cui: '', rc: '', adresa: 'Sânpetru, Com. Sânpetru, Str. Dobrogei 801 B, Jud. Brașov', tel: '0736117181', email: 'cctvbrasov@yahoo.com', iban: '', banca: '', igpr: 'Licență funcționare IGPR: 7295/T', isu: 'Autorizație ISU seria B Nr. 5258', contact: 'Stoica Ioan Sabin', logo: 'logo_cctv.jpg' },
   ceramiche: { nume: '3D Ceramiche S.R.L.', cui: 'RO26118035', rc: '', adresa: 'Str. Gării nr. 38, Bod, jud. Brașov', tel: '', email: '', iban: '', banca: '', igpr: '', isu: '', contact: 'Blaj Florin-Romeo, administrator', logo: '' }
 };
 let firme = JSON.parse(JSON.stringify(FIRME_IMPLICITE)), firmaCur = 'cctv';
@@ -190,6 +190,7 @@ function load(){
       firme = Object.assign(JSON.parse(JSON.stringify(FIRME_IMPLICITE)), fs.firme); firmaCur = fs.cur || 'cctv';
       Object.keys(FIRME_IMPLICITE).forEach(k => { const d = FIRME_IMPLICITE[k], f = firme[k];
         Object.keys(d).forEach(x => { if (!f[x] || (x==='nume' && f[x]==='CCTV Brasov SRL')) f[x] = d[x]; }); });
+      if (firme.cctv && firme.cctv.contact === 'Blaj Florin-Romeo') firme.cctv.contact = 'Stoica Ioan Sabin';
     }
     const g = JSON.parse(localStorage.getItem(LS_GLOBAL) || '{}');
     globalFields.forEach(k => { if (g[k] !== undefined) $('g_'+k).value = g[k]; });
