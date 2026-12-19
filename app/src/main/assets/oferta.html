@@ -99,6 +99,13 @@
   <div class="meta" style="padding:0 4px 12px">Modificarile se salveaza automat.</div>
 </div>
 <div id="sec_oferta">
+  <div class="card">
+    <details id="salvateBox">
+      <summary>Oferte salvate (<span id="nrSalvate">0</span>)</summary>
+      <div id="listaSalvate" style="margin-top:8px"></div>
+    </details>
+    <div class="meta" id="ofertaCurenta" style="margin-top:6px"></div>
+  </div>
   <div class="card" style="padding:8px 12px">Firma: <b id="firmaCurName"></b> <button class="mini" onclick="Android && Android.showFirma ? Android.showFirma() : showSection('firma')">Schimba</button></div>
 
 
@@ -140,6 +147,7 @@
     <div class="actions" style="margin-top:10px">
       <button class="sec" onclick="preview()">Previzualizare A4</button>
       <button onclick="printPdf()">PDF / Print</button>
+      <button class="sec" onclick="saveOffer()">Salveaza oferta</button>
       <button class="sec" onclick="newOffer()">Oferta noua</button>
     </div>
   </div>
@@ -321,16 +329,75 @@ function printPdf(){
   if (window.Android && Android.printPdf) Android.printPdf(name.trim()); else window.print();
 }
 
+const LS_SALVATE = 'ofertare_salvate';
+function getSalvate(){ try { return JSON.parse(localStorage.getItem(LS_SALVATE) || '[]'); } catch(e) { return []; } }
+function setSalvate(a){ try { localStorage.setItem(LS_SALVATE, JSON.stringify(a)); return true; } catch(e) { alert('Memoria aplicatiei e plina. Sterge cateva oferte vechi si incearca din nou.'); return false; } }
+function numeSugerat(){
+  const c = $('c_nume').value.trim(), t = $('c_titlu').value.trim();
+  return [c, t].filter(Boolean).join(' - ') || ('Oferta ' + state.nr);
+}
+/* Salveaza oferta curenta; intreaba numele. Intoarce true daca s-a salvat. */
+function saveOffer(){
+  if (!state.items.length && !$('c_nume').value.trim()) { alert('Oferta e goala, nu am ce salva.'); return false; }
+  const lista = getSalvate();
+  const existenta = state.idSalvat ? lista.find(o => o.id === state.idSalvat) : null;
+  const nume = prompt('Numele ofertei:', existenta ? existenta.nume : numeSugerat());
+  if (nume === null) return false;
+  const n = nume.trim() || numeSugerat();
+  const o = { state: JSON.parse(JSON.stringify(state)), firma: firmaCur };
+  ofertaFields.forEach(k => o[k] = $(k).value);
+  const t = totals();
+  const rec = { id: existenta ? existenta.id : String(Date.now()), nume: n, data: new Date().toLocaleString('ro-RO'), firma: F('nume'), total: t.total, oferta: o };
+  rec.oferta.state.idSalvat = rec.id; state.idSalvat = rec.id;
+  const noua = lista.filter(x => x.id !== rec.id); noua.unshift(rec);
+  if (!setSalvate(noua)) return false;
+  save(); renderSalvate();
+  alert('Oferta "' + n + '" a fost salvata.');
+  return true;
+}
+function openOffer(id){
+  const rec = getSalvate().find(o => o.id === id); if (!rec) return;
+  if (state.items.length && !confirm('Deschizi "' + rec.nume + '"? Ce ai acum nesalvat in oferta curenta se pierde.')) return;
+  const o = JSON.parse(JSON.stringify(rec.oferta));
+  state = o.state; state.idSalvat = rec.id;
+  ofertaFields.forEach(k => { if (o[k] !== undefined) $(k).value = o[k]; });
+  if (o.firma && firme[o.firma]) { firmaCur = o.firma; fillFirmaSel(); firmaFields.forEach(x => $('f_'+x).value = firme[firmaCur][x] || ''); }
+  $('salvateBox').open = false;
+  render(); renderSalvate(); window.scrollTo(0,0);
+}
+function delOffer(id){
+  const lista = getSalvate(), rec = lista.find(o => o.id === id); if (!rec) return;
+  if (!confirm('Stergi definitiv oferta "' + rec.nume + '"?')) return;
+  setSalvate(lista.filter(o => o.id !== id));
+  if (state.idSalvat === id) delete state.idSalvat;
+  save(); renderSalvate();
+}
+function renderSalvate(){
+  const l = getSalvate();
+  $('nrSalvate').textContent = l.length;
+  $('listaSalvate').innerHTML = l.length ? l.map(o => `
+    <div class="item">
+      <div class="name">${esc(o.nume)}</div>
+      <div class="meta">${esc(o.firma||'')} · ${esc(o.data)} · ${lei(o.total||0)}</div>
+      <button class="mini" style="background:#374151" onclick="openOffer('${o.id}')">Deschide</button>
+      <button class="mini" onclick="delOffer('${o.id}')">Sterge</button>
+    </div>`).join('') : '<div class="meta">Nicio oferta salvata.</div>';
+  const cur = state.idSalvat ? l.find(o => o.id === state.idSalvat) : null;
+  $('ofertaCurenta').textContent = cur ? 'Lucrezi pe oferta salvata: ' + cur.nume + ' (apasa Salveaza oferta ca sa pastrezi modificarile)' : 'Oferta curenta nu e salvata inca.';
+}
 function newOffer(){
-  if (!confirm('Incepi o oferta noua? Oferta curenta se sterge.')) return;
+  if (state.items.length || $('c_nume').value.trim()) {
+    if (confirm('Salvezi oferta curenta inainte sa incepi una noua?')) { if (!saveOffer()) return; }
+    else if (!confirm('Incepi o oferta noua fara sa o salvezi pe cea curenta?')) return;
+  }
   state = { items: [], nr: (state.nr||1) + 1 };
   ['c_nume','c_adresa','c_titlu'].forEach(k => $(k).value = '');
   $('m_val').value = 0;
-  render();
+  render(); renderSalvate();
 }
 
 document.addEventListener('input', e => { const id = e.target.id||''; if (id.startsWith('f_') || id.startsWith('g_') || ofertaFields.includes(id)) { calc(); if (id==='f_nume') { save(); fillFirmaSel(); } } });
-load(); render();
+load(); render(); renderSalvate();
 </script>
 </body>
 </html>
