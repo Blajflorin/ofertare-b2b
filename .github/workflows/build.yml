@@ -23,24 +23,28 @@ jobs:
           gradle-version: '8.9'
 
       - name: Build debug APK
-        run: gradle :app:assembleDebug --no-daemon
+        run: gradle :app:assembleCompletDebug :app:assembleCctvDebug --no-daemon
 
       - name: Redenumire APK
         run: |
           VER=$(grep versionName app/build.gradle | sed "s/.*'\(.*\)'.*/\1/")
           NAME="OfertareB2B-v${VER}-build${{ github.run_number }}"
-          cp app/build/outputs/apk/debug/app-debug.apk "$NAME.apk"
+          cp app/build/outputs/apk/complet/debug/app-complet-debug.apk "$NAME.apk"
+          cp app/build/outputs/apk/cctv/debug/app-cctv-debug.apk "OfertareCCTV-v${VER}-build${{ github.run_number }}.apk"
           echo "APK_NAME=$NAME" >> $GITHUB_ENV
 
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ env.APK_NAME }}
-          path: ${{ env.APK_NAME }}.apk
+          path: |
+            ${{ env.APK_NAME }}.apk
+            OfertareCCTV-*.apk
 
       - name: Publica APK la link fix
         run: |
           cp "$APK_NAME.apk" OfertareB2B.apk
+          cp OfertareCCTV-*.apk OfertareCCTV.apk
           gh release delete aplicatie --yes --cleanup-tag || true
-          gh release create aplicatie OfertareB2B.apk --title "Ofertare B2B - $APK_NAME" --notes "Ultima versiune: $APK_NAME"
+          gh release create aplicatie OfertareB2B.apk OfertareCCTV.apk --title "Ofertare B2B - $APK_NAME" --notes "Ultima versiune: $APK_NAME"
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

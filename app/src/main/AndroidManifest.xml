@@ -4,7 +4,7 @@
     <uses-permission android:name="android.permission.INTERNET" />
 
     <application
-        android:label="Ofertare B2B"
+        android:label="@string/app_name"
         android:icon="@android:drawable/ic_menu_agenda"
         android:theme="@android:style/Theme.Material.Light.NoActionBar"
         android:usesCleartextTraffic="false">

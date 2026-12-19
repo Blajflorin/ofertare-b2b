@@ -10,8 +10,8 @@ android {
         applicationId 'ro.florin.ofertare'
         minSdk 24
         targetSdk 34
-        versionCode 11
-        versionName '2.0'
+        versionCode 12
+        versionName '2.1'
     }
 
     signingConfigs {
@@ -20,6 +20,19 @@ android {
             storePassword 'ofertare123'
             keyAlias 'ofertare'
             keyPassword 'ofertare123'
+        }
+    }
+
+    flavorDimensions 'varianta'
+    productFlavors {
+        complet {
+            dimension 'varianta'
+            resValue 'string', 'app_name', 'Ofertare B2B'
+        }
+        cctv {
+            dimension 'varianta'
+            applicationIdSuffix '.cctv'
+            resValue 'string', 'app_name', 'Ofertare CCTV'
         }
     }
 

@@ -158,6 +158,7 @@
 <div id="doc"></div>
 <div id="pvbar"><button class="sec" onclick="closePreview()">Inapoi la oferta</button><button onclick="printPdf()">PDF / Print</button></div>
 
+<script src="config.js"></script>
 <script>
 const LS_FIRME = 'ofertare_firme', LS_GLOBAL = 'ofertare_setari', LS_OFERTA = 'ofertare_curenta';
 const firmaFields = ['nume','cui','rc','adresa','tel','email','iban','banca','igpr','isu','contact'];
@@ -167,7 +168,8 @@ const FIRME_IMPLICITE = {
   cctv: { nume: 'CCTV BRAȘOV S.R.L.', cui: '', rc: '', adresa: 'Sânpetru, Com. Sânpetru, Str. Dobrogei 801 B, Jud. Brașov', tel: '0736117181', email: 'cctvbrasov@yahoo.com', iban: '', banca: '', igpr: 'Licență funcționare IGPR: 7295/T', isu: 'Autorizație ISU seria B Nr. 5258', contact: 'Stoica Ioan Sabin', logo: 'logo_cctv.jpg' },
   ceramiche: { nume: '3D Ceramiche S.R.L.', cui: 'RO26118035', rc: '', adresa: 'Str. Gării nr. 38, Bod, jud. Brașov', tel: '', email: '', iban: '', banca: '', igpr: '', isu: '', contact: 'Blaj Florin-Romeo, administrator', logo: '' }
 };
-let firme = JSON.parse(JSON.stringify(FIRME_IMPLICITE)), firmaCur = 'cctv';
+if (window.FIRME_PERMISE) Object.keys(FIRME_IMPLICITE).forEach(k => { if (!window.FIRME_PERMISE.includes(k)) delete FIRME_IMPLICITE[k]; });
+let firme = JSON.parse(JSON.stringify(FIRME_IMPLICITE)), firmaCur = Object.keys(FIRME_IMPLICITE)[0];
 let state = { items: [], nr: 1 };
 
 function $(id){ return document.getElementById(id); }
@@ -205,7 +207,12 @@ function load(){
     const o = JSON.parse(localStorage.getItem(LS_OFERTA) || 'null');
     if (o) { state = o.state || state; ofertaFields.forEach(k => { if (o[k] !== undefined) $(k).value = o[k]; }); }
   } catch(e) {}
+  if (window.FIRME_PERMISE) {
+    Object.keys(firme).forEach(k => { if (!window.FIRME_PERMISE.includes(k)) delete firme[k]; });
+    if (!firme[firmaCur]) firmaCur = Object.keys(firme)[0];
+  }
   fillFirmaSel();
+  if (Object.keys(firme).length < 2) $('firmaSel').style.display = 'none';
   const f = firme[firmaCur]; firmaFields.forEach(x => $('f_'+x).value = f[x] || '');
 }
 function save(){
