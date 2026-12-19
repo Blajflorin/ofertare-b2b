@@ -110,7 +110,40 @@
     return JSON.stringify(r);
   }
 
-  // 5b. Varianta generala: cautam toate preturile si contextul din jurul lor
+  // 5b. Preturi afisate ca "349 <sup>00</sup> lei" (Spy Shop si altele): citim din elemente
+  function preturiDom() {
+    var out = [];
+    document.querySelectorAll('sup').forEach(function (sp) {
+      var el = sp.parentElement; if (!el) return;
+      if (el.closest('li, header, footer, nav, [class*="related" i], [class*="upsell" i], [class*="crosssell" i], [class*="slider" i], [class*="carousel" i]')) return;
+      var full = clean(el.textContent);
+      var m = full.match(/^([\d.\s]+?)\s*(\d{1,2})\s*(lei|ron)$/i);
+      var zec = clean(sp.textContent);
+      if (!m || !/^\d{1,2}$/.test(zec)) return;
+      var intreg = full.slice(0, full.indexOf(zec) >= 0 ? full.lastIndexOf(zec, full.search(/lei|ron/i)) : 0).replace(/[^\d]/g, '');
+      if (!intreg) return;
+      var v = parseFloat(intreg + '.' + (zec.length === 1 ? zec + '0' : zec));
+      var cs = window.getComputedStyle ? getComputedStyle(el) : null;
+      var taiat = /line-through/.test((cs && cs.textDecorationLine) || '') || !!el.closest('del, s, [class*="old" i]');
+      var ctxEl = el.parentElement && el.parentElement.parentElement ? el.parentElement.parentElement : el;
+      var ctx = clean(ctxEl.textContent).toLowerCase();
+      out.push({ v: v, taiat: taiat, ctx: ctx });
+    });
+    return out;
+  }
+  var pd = [];
+  try { pd = preturiDom().filter(function (x) { return !x.taiat && x.v > 0; }); } catch (e) {}
+  if (pd.length && !sel) {
+    var marcat = pd.filter(function (x) { return /f[aă]r[aă]\s*tva|pre[tț]\s*(partener|net|t[aă]u)|special/.test(x.ctx); })[0];
+    var ales = marcat || pd.reduce(function (a, b) { return b.v < a.v ? b : a; });
+    var fara = (marcat && /f[aă]r[aă]\s*tva/.test(marcat.ctx)) || faraTvaPagina;
+    var cu = /cu\s*tva|tva\s*inclus/.test(ales.ctx);
+    if (fara && !cu) { r.pretFaraTva = ales.v; r.pretSursa = 'pret fara TVA'; }
+    else { r.pretFaraTva = Math.round(ales.v / 1.21 * 100) / 100; r.pretSursa = 'pagina arata ' + ales.v.toFixed(2).replace('.', ',') + ' cu TVA, am scazut TVA – verifica'; }
+    return JSON.stringify(r);
+  }
+
+  // 5c. Varianta generala: cautam toate preturile si contextul din jurul lor
   var text = sel || body;
   var re = /(\d{1,3}(?:[.\s]\d{3})*(?:,\d{1,2})|\d+(?:[.,]\d{1,2})?)\s*(?:lei|ron)\b/ig;
   var c, best = null, cuTva = null, first = null;
