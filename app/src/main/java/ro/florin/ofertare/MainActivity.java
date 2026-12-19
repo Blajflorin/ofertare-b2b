@@ -408,12 +408,17 @@ public class MainActivity extends Activity {
         super.onActivityResult(req, res, data);
         if (req != REQ_VOICE || res != RESULT_OK || data == null) return;
         java.util.ArrayList<String> r = data.getStringArrayListExtra(android.speech.RecognizerIntent.EXTRA_RESULTS);
-        if (r != null && !r.isEmpty()) runCommand(r.get(0));
+        if (r == null || r.isEmpty()) { say("Nu am primit nimic de la recunoasterea vocala."); return; }
+        // alegem prima varianta auzita care seamana cu o comanda
+        String ales = r.get(0);
+        for (String v : r) { if (norm(v).matches("^(cauta|cauti|gaseste|arata|adauga|manopera|client|trimite|salveaza).*")) { ales = v; break; } }
+        Toast.makeText(this, "Am auzit: " + ales, Toast.LENGTH_SHORT).show();
+        runCommand(ales);
     }
 
     private static String norm(String s) {
         String n = java.text.Normalizer.normalize(s.toLowerCase(java.util.Locale.ROOT), java.text.Normalizer.Form.NFD);
-        return n.replaceAll("\\p{M}", "").replaceAll("\\s+", " ").trim();
+        return n.replaceAll("\\p{M}", "").replaceAll("[.,!?;:\"']", " ").replaceAll("\\s+", " ").trim();
     }
 
     private static final String[] NUMERE = {"zero", "unu|una|un", "doi|doua", "trei", "patru", "cinci", "sase", "sapte", "opt", "noua", "zece"};
@@ -424,6 +429,10 @@ public class MainActivity extends Activity {
         for (int i = NUMERE.length - 1; i >= 0; i--)
             if (java.util.regex.Pattern.compile("\\b(" + NUMERE[i] + ")\\b").matcher(t).find()) return i;
         return -1;
+    }
+
+    private static String safeGroup(java.util.regex.Matcher m, int g) {
+        try { return m.group(g); } catch (Exception e) { return null; }
     }
 
     private void js(String code) { oferta.evaluateJavascript(code, null); }
@@ -437,10 +446,13 @@ public class MainActivity extends Activity {
         java.util.regex.Matcher m;
 
         // cauta X [la telesystem / spy shop]
-        m = java.util.regex.Pattern.compile("^(?:cauta|gaseste|search)\\s+(.+?)(?:\\s+(?:la|pe|in|de la)\\s+(telesystem|tele system|spy ?shop|spai ?sop|spy))?$").matcher(t);
-        if (m.find()) {
-            String q = m.group(1).trim();
-            String f = m.group(2);
+        m = java.util.regex.Pattern.compile("^(?:cauta|cauti|cata|gaseste|search|arata(?:-mi| mi)?|vreau)\\s+(?:produsul\\s+)?(.+?)(?:\\s+(?:la|pe|in|de la|din)\\s+(telesystem|tele system|tele sistem|telesistem|spy ?shop|spai ?sop|spy|spai ?shop))?$").matcher(t);
+        java.util.regex.Matcher m2 = java.util.regex.Pattern.compile("^(.+?)\\s+(?:la|pe|de la|din)\\s+(telesystem|tele system|tele sistem|telesistem|spy ?shop|spai ?sop|spy|spai ?shop)$").matcher(t);
+        boolean gasit = m.find();
+        if (!gasit && m2.find()) { m = m2; gasit = true; }
+        if (gasit && safeGroup(m, 1) != null && !safeGroup(m, 1).trim().isEmpty()) {
+            String q = safeGroup(m, 1).trim();
+            String f = safeGroup(m, 2);
             int furn = f == null ? (showingB2b ? furnizorCur : 0) : (f.contains("tele") ? 0 : 1);
             show(furn);
             if (furn == 1) {
