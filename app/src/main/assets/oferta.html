@@ -415,6 +415,9 @@ function renderSalvate(){
   const cur = state.idSalvat ? l.find(o => o.id === state.idSalvat) : null;
   $('ofertaCurenta').textContent = cur ? 'Lucrezi pe oferta salvata: ' + cur.nume + ' (apasa Salveaza oferta ca sa pastrezi modificarile)' : 'Oferta curenta nu e salvata inca.';
 }
+/* Apelate din comenzile vocale */
+function voiceSet(id, v){ if ($(id)) { $(id).value = v; calc(); if (id === 'm_val' || id.startsWith('g_')) render(); } }
+function voiceFirma(k){ if (firme[k]) { selectFirma(k); fillFirmaSel(); } }
 function newOffer(){
   if (state.items.length || $('c_nume').value.trim()) {
     if (confirm('Salvezi oferta curenta inainte sa incepi una noua?')) { if (!saveOffer()) return; }

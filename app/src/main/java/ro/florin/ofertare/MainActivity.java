@@ -43,6 +43,9 @@ public class MainActivity extends Activity {
     private int furnizorCur = 0;
     private WebView oferta;
     private FrameLayout content;
+    private Button micBtn;
+    private int pendingQty = 0;
+    private static final int REQ_VOICE = 7;
     private Button tabB2b, tabSpy, tabOferta, tabFirma, addBtn;
     private boolean showingB2b = true;
 
@@ -106,6 +109,19 @@ public class MainActivity extends Activity {
         content.addView(addBtn, lp);
         addBtn.setOnClickListener(v -> grabSelection());
 
+        // Butonul de comenzi vocale (stanga jos, pe toate taburile)
+        Button mic = new Button(this);
+        mic.setText("\uD83C\uDFA4 Voce");
+        mic.setAllCaps(false);
+        mic.setTextColor(Color.WHITE);
+        mic.setBackgroundColor(Color.parseColor("#1D4ED8"));
+        FrameLayout.LayoutParams mlp = new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, dp(48), Gravity.BOTTOM | Gravity.START);
+        mlp.setMargins(dp(16), 0, 0, dp(16));
+        content.addView(mic, mlp);
+        micBtn = mic;
+        mic.setOnClickListener(v -> startVoice());
+
         tabB2b.setOnClickListener(v -> show(0));
         tabSpy.setOnClickListener(v -> show(1));
         tabOferta.setOnClickListener(v -> show(2));
@@ -146,6 +162,7 @@ public class MainActivity extends Activity {
         oferta.setVisibility(showingB2b ? View.GONE : View.VISIBLE);
         addBtn.setVisibility(showingB2b ? View.VISIBLE : View.GONE);
         addBtn.bringToFront();
+        if (micBtn != null) micBtn.bringToFront();
         int red = Color.parseColor("#DC2626");
         tabB2b.setBackgroundColor(tab == 0 ? red : Color.TRANSPARENT);
         tabSpy.setBackgroundColor(tab == 1 ? red : Color.TRANSPARENT);
@@ -209,7 +226,8 @@ public class MainActivity extends Activity {
         desc.setText(p.optString("descriere", ""));
         double pv = p.optDouble("pretFaraTva", 0);
         if (pv > 0) pret.setText(String.valueOf(pv));
-        cant.setText("1");
+        cant.setText(pendingQty > 0 ? String.valueOf(pendingQty) : "1");
+        pendingQty = 0;
 
         new AlertDialog.Builder(this)
                 .setTitle("Adauga in oferta – " + FURNIZOR_NUME[furnizorCur])
@@ -369,6 +387,142 @@ public class MainActivity extends Activity {
         String t = (s == null ? "" : s).replaceAll("[^\\p{L}\\p{N} _.-]", " ").replaceAll("\\s+", " ").trim();
         if (t.isEmpty()) t = "Oferta";
         return t.length() > 80 ? t.substring(0, 80) : t;
+    }
+
+    // ---------------- Comenzi vocale ----------------
+    private void startVoice() {
+        android.content.Intent i = new android.content.Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
+        i.putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL, android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
+        i.putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE, "ro-RO");
+        i.putExtra(android.speech.RecognizerIntent.EXTRA_PROMPT,
+                "Ex: cauta MC50 la Spy Shop · adauga 2 bucati · manopera 500 · client Popescu · trimite oferta");
+        try {
+            startActivityForResult(i, REQ_VOICE);
+        } catch (Exception e) {
+            Toast.makeText(this, "Telefonul nu are recunoastere vocala (instaleaza aplicatia Google).", Toast.LENGTH_LONG).show();
+        }
+    }
+
+    @Override
+    protected void onActivityResult(int req, int res, android.content.Intent data) {
+        super.onActivityResult(req, res, data);
+        if (req != REQ_VOICE || res != RESULT_OK || data == null) return;
+        java.util.ArrayList<String> r = data.getStringArrayListExtra(android.speech.RecognizerIntent.EXTRA_RESULTS);
+        if (r != null && !r.isEmpty()) runCommand(r.get(0));
+    }
+
+    private static String norm(String s) {
+        String n = java.text.Normalizer.normalize(s.toLowerCase(java.util.Locale.ROOT), java.text.Normalizer.Form.NFD);
+        return n.replaceAll("\\p{M}", "").replaceAll("\\s+", " ").trim();
+    }
+
+    private static final String[] NUMERE = {"zero", "unu|una|un", "doi|doua", "trei", "patru", "cinci", "sase", "sapte", "opt", "noua", "zece"};
+
+    private static double numar(String t) {
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("(\\d+(?:[.,]\\d+)?)").matcher(t.replace(" ", " "));
+        if (m.find()) return parseNum(m.group(1));
+        for (int i = NUMERE.length - 1; i >= 0; i--)
+            if (java.util.regex.Pattern.compile("\\b(" + NUMERE[i] + ")\\b").matcher(t).find()) return i;
+        return -1;
+    }
+
+    private void js(String code) { oferta.evaluateJavascript(code, null); }
+
+    private void say(String msg) { Toast.makeText(this, msg, Toast.LENGTH_LONG).show(); }
+
+    /** Interpreteaza fraza dictata. */
+    private void runCommand(String spoken) {
+        String t = norm(spoken);
+        String orig = spoken.trim();
+        java.util.regex.Matcher m;
+
+        // cauta X [la telesystem / spy shop]
+        m = java.util.regex.Pattern.compile("^(?:cauta|gaseste|search)\\s+(.+?)(?:\\s+(?:la|pe|in|de la)\\s+(telesystem|tele system|spy ?shop|spai ?sop|spy))?$").matcher(t);
+        if (m.find()) {
+            String q = m.group(1).trim();
+            String f = m.group(2);
+            int furn = f == null ? (showingB2b ? furnizorCur : 0) : (f.contains("tele") ? 0 : 1);
+            show(furn);
+            if (furn == 1) {
+                try {
+                    furnizori[1].loadUrl("https://www.spy-shop.ro/catalogsearch/result/?q=" + java.net.URLEncoder.encode(q, "UTF-8"));
+                } catch (Exception ignored) { }
+            } else {
+                searchOnPage(furnizori[0], q);
+            }
+            say("Caut \"" + q + "\" la " + FURNIZOR_NUME[furn]);
+            return;
+        }
+
+        // adauga [in oferta] [N bucati]
+        if (t.matches("^(adauga|adaug|pune).*")) {
+            double n = numar(t);
+            pendingQty = n > 0 ? (int) Math.round(n) : 0;
+            if (!showingB2b) show(furnizorCur);
+            grabSelection();
+            return;
+        }
+
+        // manopera N
+        if (t.startsWith("manopera")) {
+            double n = numar(t);
+            if (n < 0) { say("Spune si suma, ex: manopera 500"); return; }
+            js("voiceSet('m_val'," + n + ")");
+            show(2);
+            say("Manopera: " + n + " lei fara TVA");
+            return;
+        }
+
+        // adaos N
+        if (t.startsWith("adaos")) {
+            double n = numar(t);
+            if (n < 0) { say("Spune si procentul, ex: adaos 25"); return; }
+            js("voiceSet('g_adaos'," + n + ")");
+            say("Adaos implicit: " + n + "%");
+            return;
+        }
+
+        // client / titlu / adresa + text
+        String[][] campuri = {{"client", "c_nume"}, {"titlu", "c_titlu"}, {"adresa", "c_adresa"}, {"locatie", "c_adresa"}};
+        for (String[] c : campuri) {
+            if (t.startsWith(c[0] + " ")) {
+                String val = orig.substring(Math.min(orig.length(), c[0].length())).replaceFirst("^[\\s:]+", "");
+                js("voiceSet('" + c[1] + "'," + JSONObject.quote(val) + ")");
+                show(2);
+                say(c[0] + ": " + val);
+                return;
+            }
+        }
+
+        // firma cctv / ceramiche
+        if (t.startsWith("firma")) {
+            if (t.contains("cctv") || t.contains("brasov")) js("voiceFirma('cctv')");
+            else if (t.contains("ceramic") || t.contains("3d")) js("voiceFirma('ceramiche')");
+            show(2);
+            return;
+        }
+
+        if (t.contains("trimite")) { show(2); js("sharePdf()"); return; }
+        if (t.contains("previzualiz") || t.contains("preview")) { show(2); js("preview()"); return; }
+        if (t.startsWith("salveaza")) { show(2); js("saveOffer()"); return; }
+        if (t.contains("oferta noua")) { show(2); js("newOffer()"); return; }
+        if (t.contains("spy") || t.contains("spai")) { show(1); return; }
+        if (t.contains("telesystem") || t.contains("tele system")) { show(0); return; }
+        if (t.contains("oferta")) { show(2); return; }
+        if (t.contains("firma")) { show(3); return; }
+
+        say("Nu am inteles: \"" + orig + "\"");
+    }
+
+    private void searchOnPage(WebView w, String q) {
+        try (java.io.InputStream in = getAssets().open("search.js")) {
+            java.io.ByteArrayOutputStream bo = new java.io.ByteArrayOutputStream();
+            byte[] buf = new byte[4096]; int n;
+            while ((n = in.read(buf)) > 0) bo.write(buf, 0, n);
+            w.evaluateJavascript("window.__q=" + JSONObject.quote(q) + ";" + bo.toString("UTF-8"), null);
+        } catch (Exception e) {
+            say("Nu am putut cauta: " + e.getMessage());
+        }
     }
 
     @Override
