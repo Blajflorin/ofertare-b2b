@@ -361,6 +361,17 @@ public class MainActivity extends Activity {
     }
 
     private class PortalBridge {
+        /** Tasteaza textul in campul activ din portal, ca de la tastatura. */
+        @JavascriptInterface
+        public void typeKeys(String text) {
+            runOnUiThread(() -> {
+                portal.requestFocus();
+                android.view.KeyCharacterMap km = android.view.KeyCharacterMap.load(android.view.KeyCharacterMap.VIRTUAL_KEYBOARD);
+                android.view.KeyEvent[] evs = km.getEvents(text.toCharArray());
+                if (evs != null) for (android.view.KeyEvent ev : evs) portal.dispatchKeyEvent(ev);
+            });
+        }
+
         @JavascriptInterface
         public void report(String t) {
             runOnUiThread(() -> Toast.makeText(MainActivity.this, t, Toast.LENGTH_LONG).show());

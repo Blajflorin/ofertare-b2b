@@ -33,17 +33,47 @@
     i.dispatchEvent(new InputEvent('input', { bubbles: true, data: v, inputType: 'insertText' }));
     i.dispatchEvent(new Event('change', { bubbles: true }));
   }
-  function formOpen() {
-    return inputs().some(function (i) { return /numb|num[eă]r|phone|telef|mobile/i.test(lab(i)); });
+  function formOpen() { return !!(find(/^add user$/i) || find(/^save$/i)); }
+  // numarul fara prefix: portalul are deja +40 in fata
+  function local(t) { t = String(t || '').replace(/[^\d+]/g, ''); return t.replace(/^\+?40/, '').replace(/^0040/, '').replace(/^0/, ''); }
+  // campul din dreapta etichetei (ex. "Number"): elementul editabil sau cel mai din dreapta cu acel text
+  function field(re) {
+    var c = Array.prototype.slice.call(document.querySelectorAll('input, textarea, [role="textbox"], flt-semantics')).filter(vis)
+      .filter(function (e) { return re.test(txt(e) + ' ' + (e.placeholder || '')); });
+    var ed = c.filter(function (e) { return /INPUT|TEXTAREA/.test(e.tagName) || e.getAttribute('role') === 'textbox'; });
+    var list = ed.length ? ed : c;
+    return list.sort(function (a, b) { return b.getBoundingClientRect().left - a.getBoundingClientRect().left; })[0];
+  }
+  function editor() {
+    var a = document.activeElement;
+    if (a && /INPUT|TEXTAREA/.test(a.tagName)) return a;
+    var h = document.querySelectorAll('flt-text-editing-host input, flt-text-editing-host textarea, input, textarea');
+    return h.length ? h[h.length - 1] : null;
+  }
+  function typeInto(re, val, done) {
+    var f = field(re);
+    if (!f) return done(false, 'nu am gasit campul');
+    if (/INPUT|TEXTAREA/.test(f.tagName)) { f.focus(); } else { tap(f); }
+    setTimeout(function () {
+      var e = /INPUT|TEXTAREA/.test(f.tagName) ? f : editor();
+      if (e) e.focus();
+      // tastare reala din Android (merge sigur in Flutter); daca nu e disponibila, setam valoarea direct
+      var tastat = false;
+      try { AndroidDl.typeKeys(val); tastat = true; } catch (x) {}
+      if (!tastat) { if (!e) return done(false, 'campul nu s-a activat'); setVal(e, val); }
+      setTimeout(function () { done(true); }, 400 + val.length * 60);
+    }, 500);
   }
   function fill() {
-    var fs = inputs();
-    var nr = fs.filter(function (i) { return /numb|num[eă]r|phone|telef|mobile/i.test(lab(i)); })[0];
-    var nm = fs.filter(function (i) { return /name|nume|nome/i.test(lab(i)) && !/numb|num[eă]r/i.test(lab(i)); })[0];
-    var d = [];
-    if (nr && u.tel) { setVal(nr, u.tel); d.push('numarul ' + u.tel); }
-    if (nm && u.nume) { setVal(nm, u.nume); d.push('numele'); }
-    rep(d.length ? 'Gata: am pus ' + d.join(' si ') + '. Verifica si apasa Save.' : 'Formular deschis, dar nu am gasit campul de numar. Campuri: ' + fs.map(lab).join(' | '));
+    var nr = local(u.tel);
+    typeInto(/^\s*number\s*$|^numero$/i, nr, function (ok1, why1) {
+      var next = function (ok2) {
+        rep(ok1 ? 'Am pus numarul ' + nr + (ok2 ? ' si numele' : '') + '. Verifica si apasa SAVE.'
+                : 'Am deschis Add User, dar numarul nu s-a pus (' + why1 + '). Campuri vazute: ' +
+                  Array.prototype.slice.call(document.querySelectorAll('input, textarea, [role="textbox"]')).map(function (i) { return i.tagName + ':' + (i.getAttribute('aria-label') || i.placeholder || ''); }).join(' | '));
+      };
+      if (u.nume) typeInto(/^\s*name\s*$|^nome$/i, u.nume, function (ok2) { next(ok2); }); else next(false);
+    });
   }
   var pas = 0, istoric = [];
   function step() {
