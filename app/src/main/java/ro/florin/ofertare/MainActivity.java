@@ -44,6 +44,8 @@ public class MainActivity extends Activity {
     private WebView oferta;
     private FrameLayout content;
     private Button micBtn;
+    private LinearLayout searchBar;
+    private EditText searchInput;
     private int pendingQty = 0;
     private static final int REQ_VOICE = 7;
     private Button tabB2b, tabSpy, tabOferta, tabFirma, addBtn;
@@ -70,6 +72,40 @@ public class MainActivity extends Activity {
         tabs.addView(tabOferta, new LinearLayout.LayoutParams(0, dp(48), 1));
         tabs.addView(tabFirma, new LinearLayout.LayoutParams(0, dp(48), 1));
         root.addView(tabs);
+
+        // Bara de cautare (doar pe taburile furnizorilor)
+        searchBar = new LinearLayout(this);
+        searchBar.setOrientation(LinearLayout.HORIZONTAL);
+        searchBar.setBackgroundColor(Color.parseColor("#F3F4F6"));
+        searchBar.setPadding(dp(6), dp(4), dp(6), dp(4));
+        searchInput = new EditText(this);
+        searchInput.setSingleLine(true);
+        searchInput.setHint("Cauta produs sau comanda (ex: adauga 2)");
+        searchInput.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH);
+        searchInput.setBackgroundColor(Color.WHITE);
+        searchInput.setPadding(dp(10), 0, dp(10), 0);
+        searchBar.addView(searchInput, new LinearLayout.LayoutParams(0, dp(44), 1));
+        Button go = new Button(this);
+        go.setText("Cauta");
+        go.setAllCaps(false);
+        go.setTextColor(Color.WHITE);
+        go.setBackgroundColor(Color.parseColor("#DC2626"));
+        LinearLayout.LayoutParams glp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(44));
+        glp.setMargins(dp(6), 0, 0, 0);
+        searchBar.addView(go, glp);
+        Button link = new Button(this);
+        link.setText("\uD83D\uDD17");
+        link.setBackgroundColor(Color.TRANSPARENT);
+        searchBar.addView(link, new LinearLayout.LayoutParams(dp(44), dp(44)));
+        root.addView(searchBar);
+        go.setOnClickListener(v -> barSubmit());
+        searchInput.setOnEditorActionListener((v, id, ev) -> { barSubmit(); return true; });
+        link.setOnClickListener(v -> {
+            String u = b2b.getUrl();
+            android.content.ClipboardManager cm = (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+            cm.setPrimaryClip(android.content.ClipData.newPlainText("adresa", u));
+            say("Adresa paginii a fost copiata: " + u);
+        });
 
         content = new FrameLayout(this);
         root.addView(content, new LinearLayout.LayoutParams(
@@ -156,6 +192,7 @@ public class MainActivity extends Activity {
     /** 0 = Telesystem, 1 = Spy Shop, 2 = Oferta, 3 = Firma */
     private void show(int tab) {
         showingB2b = tab <= 1;
+        if (searchBar != null) { searchBar.setVisibility(tab <= 1 ? View.VISIBLE : View.GONE); if (tab <= 1) searchInput.setHint("Cauta la " + FURNIZOR_NUME[tab] + " sau comanda (ex: adauga 2)"); }
         if (showingB2b) { furnizorCur = tab; b2b = furnizori[tab]; }
         for (int i = 0; i < furnizori.length; i++)
             furnizori[i].setVisibility(showingB2b && i == tab ? View.VISIBLE : View.GONE);
@@ -460,7 +497,7 @@ public class MainActivity extends Activity {
                     furnizori[1].loadUrl("https://www.spy-shop.ro/catalogsearch/result/?q=" + java.net.URLEncoder.encode(q, "UTF-8"));
                 } catch (Exception ignored) { }
             } else {
-                searchOnPage(furnizori[0], q);
+                searchTelesystem(q);
             }
             say("Caut \"" + q + "\" la " + FURNIZOR_NUME[furn]);
             return;
@@ -524,6 +561,44 @@ public class MainActivity extends Activity {
         if (t.contains("firma")) { show(3); return; }
 
         say("Nu am inteles: \"" + orig + "\"");
+    }
+
+    /** Bara de cautare: daca textul incepe cu o comanda o executa, altfel cauta la furnizorul afisat. */
+    private void barSubmit() {
+        String txt = searchInput.getText().toString().trim();
+        if (txt.isEmpty()) return;
+        android.view.inputmethod.InputMethodManager imm = (android.view.inputmethod.InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
+        imm.hideSoftInputFromWindow(searchInput.getWindowToken(), 0);
+        String t = norm(txt);
+        if (t.matches("^(cauta|adauga|adaug|pune|manopera|adaos|client|titlu|adresa|locatie|firma|trimite|salveaza|previzualiz|oferta noua).*")
+                || t.matches(".*\\s(la|de la|din)\\s(telesystem|spy ?shop|spai ?shop)$")) {
+            runCommand(txt);
+            if (!t.startsWith("adauga")) searchInput.setText("");
+            return;
+        }
+        runCommand("cauta " + txt + " la " + FURNIZOR_NUME[showingB2b ? furnizorCur : 0]);
+    }
+
+    /** Telesystem B2B: scriem in casuta lor de cautare; daca nu o gasim, deschidem pagina de cautare. */
+    private void searchTelesystem(String q) {
+        WebView w = furnizori[0];
+        String js = readAsset("search.js");
+        w.evaluateJavascript("window.__q=" + JSONObject.quote(q) + ";" + js, res -> {
+            if (res == null || res.contains("nu")) {
+                try {
+                    w.loadUrl("https://b2b.telesystem.ro/cautare?search=" + java.net.URLEncoder.encode(q, "UTF-8"));
+                } catch (Exception ignored) { }
+            }
+        });
+    }
+
+    private String readAsset(String name) {
+        try (java.io.InputStream in = getAssets().open(name)) {
+            java.io.ByteArrayOutputStream bo = new java.io.ByteArrayOutputStream();
+            byte[] buf = new byte[4096]; int n;
+            while ((n = in.read(buf)) > 0) bo.write(buf, 0, n);
+            return bo.toString("UTF-8");
+        } catch (Exception e) { return ""; }
     }
 
     private void searchOnPage(WebView w, String q) {
