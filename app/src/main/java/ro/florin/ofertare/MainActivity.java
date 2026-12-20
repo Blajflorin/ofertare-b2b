@@ -117,7 +117,7 @@ public class MainActivity extends Activity {
             WebView w = new WebView(this);
             setupWebView(w);
             CookieManager.getInstance().setAcceptThirdPartyCookies(w, true);
-            w.loadUrl(FURNIZOR_URL[i]);
+            if (i == 0) w.loadUrl(FURNIZOR_URL[i]);   // ceilalti furnizori se incarca la prima deschidere
             content.addView(w);
             furnizori[i] = w;
         }
@@ -185,15 +185,49 @@ public class MainActivity extends Activity {
         s.setUseWideViewPort(true);
         s.setBuiltInZoomControls(true);
         s.setDisplayZoomControls(false);
-        w.setWebViewClient(new WebViewClient());
+        s.setCacheMode(WebSettings.LOAD_DEFAULT);
+        s.setMediaPlaybackRequiresUserGesture(true);
+        w.setWebViewClient(new FastClient());
         w.setWebChromeClient(new WebChromeClient());
+    }
+
+    /** Domenii de urmarire / reclame: nu le mai incarcam, ca paginile sa se deschida mai repede. */
+    private static final String[] BLOCAT = {
+            "google-analytics.com", "googletagmanager.com", "googleadservices.com", "doubleclick.net",
+            "googlesyndication.com", "facebook.net", "connect.facebook", "facebook.com/tr", "hotjar.com",
+            "clarity.ms", "tiktok.com", "analytics.tiktok", "snap.licdn", "ads.linkedin", "criteo",
+            "smartlook", "mouseflow", "yandex.ru/metrika", "mc.yandex", "onesignal.com", "pushengage",
+            "tawk.to", "livechatinc", "zopim", "smartsupp", "crisp.chat", "trustpilot", "adform"
+    };
+
+    private static class FastClient extends WebViewClient {
+        @Override
+        public android.webkit.WebResourceResponse shouldInterceptRequest(WebView view, android.webkit.WebResourceRequest req) {
+            String u = req.getUrl().toString().toLowerCase(java.util.Locale.ROOT);
+            for (String b : BLOCAT) {
+                if (u.contains(b)) {
+                    return new android.webkit.WebResourceResponse("text/plain", "utf-8",
+                            new java.io.ByteArrayInputStream(new byte[0]));
+                }
+            }
+            return null;
+        }
     }
 
     /** 0 = Telesystem, 1 = Spy Shop, 2 = Oferta, 3 = Firma */
     private void show(int tab) {
         showingB2b = tab <= 1;
         if (false && searchBar != null) { searchBar.setVisibility(tab <= 1 ? View.VISIBLE : View.GONE); if (tab <= 1) searchInput.setHint("Cauta la " + FURNIZOR_NUME[tab] + " sau comanda (ex: adauga 2)"); }
-        if (showingB2b) { furnizorCur = tab; b2b = furnizori[tab]; }
+        if (showingB2b) {
+            furnizorCur = tab; b2b = furnizori[tab];
+            if (b2b.getUrl() == null) b2b.loadUrl(FURNIZOR_URL[tab]);   // prima deschidere
+        }
+        for (int i = 0; i < furnizori.length; i++) {
+            boolean activ = showingB2b && i == tab;
+            if (android.os.Build.VERSION.SDK_INT >= 26) furnizori[i].setRendererPriorityPolicy(activ ? WebView.RENDERER_PRIORITY_IMPORTANT : WebView.RENDERER_PRIORITY_WAIVED, true);
+            furnizori[i].getSettings().setOffscreenPreRaster(activ);
+            if (activ) furnizori[i].onResume(); else if (i != tab) furnizori[i].onPause();
+        }
         for (int i = 0; i < furnizori.length; i++)
             furnizori[i].setVisibility(showingB2b && i == tab ? View.VISIBLE : View.GONE);
         oferta.setVisibility(showingB2b ? View.GONE : View.VISIBLE);
