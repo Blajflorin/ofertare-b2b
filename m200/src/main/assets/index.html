@@ -201,6 +201,7 @@ function ensureDev(){
   return d;
 }
 function remember(d, u){ d.users = (d.users||[]).filter(x => x.tel !== u.tel); d.users.unshift({ nume: u.nume, tel: u.tel, tip: u.tip, data: new Date().toLocaleDateString('ro-RO') }); save(); }
+function rememberExt(u){ const d = ensureDev(); remember(d, { nume: u.nume||'', tel: tel(u.tel), tip: 'u' }); }
 function addPortal(){
   const nr = tel($('a_tel').value); if (nr.length < 6) { alert('Numar de telefon invalid.'); return; }
   const d = ensureDev(), u = { nume: $('a_nume').value.trim(), tel: nr, tip };

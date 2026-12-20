@@ -39,7 +39,8 @@ public class MainActivity extends Activity {
 
     private WebView web;      // pagina locala
     private WebView portal;   // portalul Motorline
-    private LinearLayout portalBar;
+    private LinearLayout portalBar, quickBar;
+    private android.widget.EditText qTel, qNume;
     private TextView barText;
     private Button tabPortal, tabUseri;
     private boolean onPortal = false;
@@ -65,6 +66,31 @@ public class MainActivity extends Activity {
         tabs.addView(tabPortal, new LinearLayout.LayoutParams(0, dp(46), 1));
         tabs.addView(tabUseri, new LinearLayout.LayoutParams(0, dp(46), 1));
         root.addView(tabs);
+
+        // Bara simpla: numar + nume + Adauga (doar pe tabul Portal)
+        quickBar = new LinearLayout(this);
+        quickBar.setBackgroundColor(Color.parseColor("#F3F4F6"));
+        quickBar.setPadding(dp(6), dp(5), dp(6), dp(5));
+        qTel = new android.widget.EditText(this);
+        qTel.setHint("Numar telefon");
+        qTel.setInputType(android.text.InputType.TYPE_CLASS_PHONE);
+        qTel.setSingleLine(true);
+        qTel.setBackgroundColor(Color.WHITE);
+        qTel.setPadding(dp(8), 0, dp(8), 0);
+        qNume = new android.widget.EditText(this);
+        qNume.setHint("Nume (optional)");
+        qNume.setSingleLine(true);
+        qNume.setBackgroundColor(Color.WHITE);
+        qNume.setPadding(dp(8), 0, dp(8), 0);
+        Button qAdd = small("➕ Adauga", "#16A34A");
+        LinearLayout.LayoutParams q1 = new LinearLayout.LayoutParams(0, dp(44), 1.2f); q1.setMargins(0, 0, dp(5), 0);
+        LinearLayout.LayoutParams q2 = new LinearLayout.LayoutParams(0, dp(44), 1f); q2.setMargins(0, 0, dp(5), 0);
+        quickBar.addView(qTel, q1);
+        quickBar.addView(qNume, q2);
+        quickBar.addView(qAdd, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(44)));
+        root.addView(quickBar);
+        qAdd.setOnClickListener(v -> quickAdd());
+        qAdd.setOnLongClickListener(v -> { askDevName(); return true; });
 
         FrameLayout content = new FrameLayout(this);
         root.addView(content, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
@@ -163,7 +189,7 @@ public class MainActivity extends Activity {
         tabPortal.setOnClickListener(v -> show(true));
         tabUseri.setOnClickListener(v -> show(false));
         setContentView(root);
-        show(false);
+        show(true);
         updateBar();
     }
 
@@ -191,6 +217,7 @@ public class MainActivity extends Activity {
         portal.setVisibility(p ? View.VISIBLE : View.GONE);
         web.setVisibility(p ? View.GONE : View.VISIBLE);
         portalBar.setVisibility(p && coada.length() > 0 ? View.VISIBLE : View.GONE);
+        if (quickBar != null) quickBar.setVisibility(p ? View.VISIBLE : View.GONE);
         int red = Color.parseColor("#DC2626");
         tabPortal.setBackgroundColor(p ? red : Color.TRANSPARENT);
         tabUseri.setBackgroundColor(p ? Color.TRANSPARENT : red);
@@ -295,6 +322,34 @@ public class MainActivity extends Activity {
             while ((k = in.read(b)) > 0) bo.write(b, 0, k);
             return bo.toString("UTF-8");
         } catch (Exception e) { return ""; }
+    }
+
+    private String devName() { return getSharedPreferences("m200", MODE_PRIVATE).getString("dev", "turnului"); }
+
+    private void askDevName() {
+        android.widget.EditText e = new android.widget.EditText(this);
+        e.setText(devName());
+        new android.app.AlertDialog.Builder(this).setTitle("Numele dispozitivului din portal")
+                .setView(e)
+                .setPositiveButton("Salveaza", (d, w) -> getSharedPreferences("m200", MODE_PRIVATE).edit().putString("dev", e.getText().toString().trim()).apply())
+                .setNegativeButton("Renunta", null).show();
+    }
+
+    /** Un singur buton: merge in portal la dispozitiv -> Users -> + Add si pune numarul. */
+    private void quickAdd() {
+        String t = qTel.getText().toString().replaceAll("[^0-9+]", "");
+        if (t.length() < 6) { say("Scrie numarul de telefon."); return; }
+        try {
+            JSONObject u = new JSONObject();
+            u.put("tel", t);
+            u.put("nume", qNume.getText().toString().trim());
+            android.view.inputmethod.InputMethodManager imm = (android.view.inputmethod.InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
+            imm.hideSoftInputFromWindow(qTel.getWindowToken(), 0);
+            web.evaluateJavascript("window.rememberExt && rememberExt(" + u.toString() + ")", null);
+            say("Adaug " + t + " pe " + devName() + "...");
+            portal.evaluateJavascript("window.__u=" + u.toString() + ";window.__dev=" + JSONObject.quote(devName()) + ";" + readAsset("auto_flow.js"), null);
+            qTel.setText(""); qNume.setText("");
+        } catch (Exception e) { say("Eroare: " + e.getMessage()); }
     }
 
     /** Apasa "+ Add" in portal si completeaza numarul (si numele) userului curent. */
