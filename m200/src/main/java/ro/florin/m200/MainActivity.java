@@ -44,6 +44,10 @@ public class MainActivity extends Activity {
     private Button tabPortal, tabUseri;
     private boolean onPortal = false;
 
+    private android.webkit.ValueCallback<Uri[]> fileCb;
+    private static final int REQ_FILE = 11;
+    private String lastCsvName = null;
+
     private JSONArray coada = new JSONArray();
     private int idx = 0;
 
@@ -79,7 +83,37 @@ public class MainActivity extends Activity {
         CookieManager.getInstance().setAcceptCookie(true);
         CookieManager.getInstance().setAcceptThirdPartyCookies(portal, true);
         portal.setWebViewClient(new WebViewClient());
-        portal.setWebChromeClient(new WebChromeClient());
+        portal.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public boolean onShowFileChooser(WebView w, android.webkit.ValueCallback<Uri[]> cb, FileChooserParams params) {
+                if (fileCb != null) fileCb.onReceiveValue(null);
+                fileCb = cb;
+                chooseImportFile();
+                return true;
+            }
+        });
+        portal.addJavascriptInterface(new PortalBridge(), "AndroidDl");
+        portal.setDownloadListener((url, ua, cd, mime, len) -> {
+            String name = android.webkit.URLUtil.guessFileName(url, cd, mime);
+            if (name == null || name.endsWith(".bin")) name = "export_portal.csv";
+            if (url.startsWith("blob:")) {
+                final String fn = name;
+                portal.evaluateJavascript("(function(){var x=new XMLHttpRequest();x.open('GET'," + JSONObject.quote(url) + ",true);"
+                        + "x.responseType='blob';x.onload=function(){var r=new FileReader();r.onloadend=function(){AndroidDl.save("
+                        + JSONObject.quote(fn) + ",r.result);};r.readAsDataURL(x.response);};x.send();})()", null);
+            } else if (url.startsWith("data:")) {
+                saveDownload(name, url);
+            } else {
+                try {
+                    android.app.DownloadManager.Request rq = new android.app.DownloadManager.Request(Uri.parse(url));
+                    rq.addRequestHeader("Cookie", CookieManager.getInstance().getCookie(url));
+                    rq.setNotificationVisibility(android.app.DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);
+                    rq.setDestinationInExternalPublicDir(android.os.Environment.DIRECTORY_DOWNLOADS, name);
+                    ((android.app.DownloadManager) getSystemService(DOWNLOAD_SERVICE)).enqueue(rq);
+                    say("Descarc " + name + " in Descarcari");
+                } catch (Exception e) { say("Nu am putut descarca: " + e.getMessage()); }
+            }
+        });
         portal.loadUrl(PORTAL);
         content.addView(portal);
 
@@ -109,6 +143,11 @@ public class MainActivity extends Activity {
         Button bNr = small("Numar", "#DC2626");
         Button bPrev = small("◀", "#374151");
         Button bNext = small("Urmatorul ▶", "#374151");
+        Button bAuto = small("⚡ Add automat (deschide Add + pune numarul)", "#16A34A");
+        LinearLayout.LayoutParams alp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(44));
+        alp.setMargins(dp(3), dp(4), dp(3), 0);
+        portalBar.addView(bAuto, alp);
+        bAuto.setOnClickListener(v -> autoAdd());
         btns.addView(bPrev, lp(0.6f));
         btns.addView(bNume, lp(1));
         btns.addView(bNr, lp(1));
@@ -166,7 +205,7 @@ public class MainActivity extends Activity {
         JSONObject u = cur();
         if (u == null) { portalBar.setVisibility(View.GONE); return; }
         barText.setText((idx + 1) + "/" + coada.length() + "  ·  " + u.optString("nume", "(fara nume)") + "  ·  " + u.optString("tel", "")
-                + "\nApasa in campul din portal, apoi pe Nume / Numar");
+                + "\nIntra pe Users al M200, apoi ⚡ Add automat (sau manual: Nume / Numar)");
         if (onPortal) portalBar.setVisibility(View.VISIBLE);
     }
 
@@ -196,6 +235,86 @@ public class MainActivity extends Activity {
         });
     }
 
+    /** La "Import from .csv": folosesc lista din aplicatie sau aleg un fisier de pe telefon. */
+    private void chooseImportFile() {
+        java.io.File dir = CsvProvider.dir(this);
+        final java.io.File last = lastCsvName == null ? null : new java.io.File(dir, lastCsvName);
+        java.util.ArrayList<String> opt = new java.util.ArrayList<>();
+        if (last != null && last.exists()) opt.add("Fisierul facut acum in aplicatie (" + last.getName() + ")");
+        opt.add("Aleg un fisier de pe telefon");
+        new android.app.AlertDialog.Builder(this)
+                .setTitle("Import CSV")
+                .setItems(opt.toArray(new String[0]), (d, which) -> {
+                    if (last != null && last.exists() && which == 0) {
+                        Uri u = Uri.parse("content://" + getPackageName() + ".csv/" + last.getName());
+                        if (fileCb != null) fileCb.onReceiveValue(new Uri[]{u});
+                        fileCb = null;
+                    } else {
+                        Intent i = new Intent(Intent.ACTION_GET_CONTENT);
+                        i.setType("*/*");
+                        i.addCategory(Intent.CATEGORY_OPENABLE);
+                        try { startActivityForResult(Intent.createChooser(i, "Alege fisierul CSV"), REQ_FILE); }
+                        catch (Exception e) { if (fileCb != null) fileCb.onReceiveValue(null); fileCb = null; }
+                    }
+                })
+                .setOnCancelListener(d -> { if (fileCb != null) fileCb.onReceiveValue(null); fileCb = null; })
+                .show();
+    }
+
+    @Override
+    protected void onActivityResult(int req, int res, Intent data) {
+        super.onActivityResult(req, res, data);
+        if (req == REQ_FILE && fileCb != null) {
+            Uri u = (res == RESULT_OK && data != null) ? data.getData() : null;
+            fileCb.onReceiveValue(u == null ? null : new Uri[]{u});
+            fileCb = null;
+        }
+    }
+
+    /** Salveaza un fisier descarcat din portal (data: URL) in cache si il deschide in meniul Trimite. */
+    private void saveDownload(String name, String dataUrl) {
+        try {
+            String b64 = dataUrl.substring(dataUrl.indexOf(',') + 1);
+            byte[] bytes = android.util.Base64.decode(b64, android.util.Base64.DEFAULT);
+            java.io.File f = new java.io.File(CsvProvider.dir(this), name.replaceAll("[^A-Za-z0-9._-]", "_"));
+            try (java.io.FileOutputStream o = new java.io.FileOutputStream(f)) { o.write(bytes); }
+            Uri uri = Uri.parse("content://" + getPackageName() + ".csv/" + f.getName());
+            Intent send = new Intent(Intent.ACTION_SEND);
+            send.setType("text/csv");
+            send.putExtra(Intent.EXTRA_STREAM, uri);
+            send.setClipData(ClipData.newRawUri(f.getName(), uri));
+            send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            startActivity(Intent.createChooser(send, "Fisierul exportat din portal"));
+        } catch (Exception e) { say("Nu am putut salva: " + e.getMessage()); }
+    }
+
+    private String readAsset(String n) {
+        try (java.io.InputStream in = getAssets().open(n)) {
+            java.io.ByteArrayOutputStream bo = new java.io.ByteArrayOutputStream();
+            byte[] b = new byte[4096]; int k;
+            while ((k = in.read(b)) > 0) bo.write(b, 0, k);
+            return bo.toString("UTF-8");
+        } catch (Exception e) { return ""; }
+    }
+
+    /** Apasa "+ Add" in portal si completeaza numarul (si numele) userului curent. */
+    private void autoAdd() {
+        JSONObject u = cur();
+        if (u == null) return;
+        say("Deschid Add si pun " + u.optString("tel"));
+        portal.evaluateJavascript("window.__u=" + u.toString() + ";" + readAsset("auto_add.js"), null);
+    }
+
+    private class PortalBridge {
+        @JavascriptInterface
+        public void report(String t) {
+            runOnUiThread(() -> Toast.makeText(MainActivity.this, t, Toast.LENGTH_LONG).show());
+        }
+
+        @JavascriptInterface
+        public void save(String name, String dataUrl) { runOnUiThread(() -> saveDownload(name, dataUrl)); }
+    }
+
     private void say(String m) { Toast.makeText(this, m, Toast.LENGTH_SHORT).show(); }
 
     private class Bridge {
@@ -217,6 +336,7 @@ public class MainActivity extends Activity {
             runOnUiThread(() -> {
                 try {
                     java.io.File f = new java.io.File(CsvProvider.dir(MainActivity.this), fileName);
+                    lastCsvName = fileName;
                     try (java.io.OutputStreamWriter w = new java.io.OutputStreamWriter(
                             new java.io.FileOutputStream(f), java.nio.charset.StandardCharsets.UTF_8)) {
                         w.write('\uFEFF');
