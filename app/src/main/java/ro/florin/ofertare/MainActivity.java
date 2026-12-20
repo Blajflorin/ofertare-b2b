@@ -97,7 +97,7 @@ public class MainActivity extends Activity {
         link.setText("\uD83D\uDD17");
         link.setBackgroundColor(Color.TRANSPARENT);
         searchBar.addView(link, new LinearLayout.LayoutParams(dp(44), dp(44)));
-        root.addView(searchBar);
+        // bara de cautare a fost scoasa (nu se mai adauga pe ecran)
         go.setOnClickListener(v -> barSubmit());
         searchInput.setOnEditorActionListener((v, id, ev) -> { barSubmit(); return true; });
         link.setOnClickListener(v -> {
@@ -154,7 +154,7 @@ public class MainActivity extends Activity {
         FrameLayout.LayoutParams mlp = new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, dp(48), Gravity.BOTTOM | Gravity.START);
         mlp.setMargins(dp(16), 0, 0, dp(16));
-        content.addView(mic, mlp);
+        // butonul de voce a fost scos (nu se mai adauga pe ecran)
         micBtn = mic;
         mic.setOnClickListener(v -> startVoice());
 
@@ -192,14 +192,14 @@ public class MainActivity extends Activity {
     /** 0 = Telesystem, 1 = Spy Shop, 2 = Oferta, 3 = Firma */
     private void show(int tab) {
         showingB2b = tab <= 1;
-        if (searchBar != null) { searchBar.setVisibility(tab <= 1 ? View.VISIBLE : View.GONE); if (tab <= 1) searchInput.setHint("Cauta la " + FURNIZOR_NUME[tab] + " sau comanda (ex: adauga 2)"); }
+        if (false && searchBar != null) { searchBar.setVisibility(tab <= 1 ? View.VISIBLE : View.GONE); if (tab <= 1) searchInput.setHint("Cauta la " + FURNIZOR_NUME[tab] + " sau comanda (ex: adauga 2)"); }
         if (showingB2b) { furnizorCur = tab; b2b = furnizori[tab]; }
         for (int i = 0; i < furnizori.length; i++)
             furnizori[i].setVisibility(showingB2b && i == tab ? View.VISIBLE : View.GONE);
         oferta.setVisibility(showingB2b ? View.GONE : View.VISIBLE);
         addBtn.setVisibility(showingB2b ? View.VISIBLE : View.GONE);
         addBtn.bringToFront();
-        if (micBtn != null) micBtn.bringToFront();
+
         int red = Color.parseColor("#DC2626");
         tabB2b.setBackgroundColor(tab == 0 ? red : Color.TRANSPARENT);
         tabSpy.setBackgroundColor(tab == 1 ? red : Color.TRANSPARENT);
