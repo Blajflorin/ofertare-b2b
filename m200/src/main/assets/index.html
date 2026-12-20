@@ -55,9 +55,10 @@
     <label>Tip</label>
     <div class="seg"><button id="tip_u" class="on" onclick="setTip('u')">Vizitator</button><button id="tip_a" onclick="setTip('a')">Administrator</button></div>
     <label style="display:flex;align-items:center;gap:8px;margin-top:12px;font-size:14px;color:#111"><input type="checkbox" id="a_fb" checked style="width:auto" onchange="preview()"> Cere confirmare de la M200 (adauga „?”)</label>
-    <div class="meta" style="margin-top:8px">SMS-ul care se trimite catre M200:</div>
+    <div class="meta" style="margin-top:8px">Daca alegi SMS, mesajul trimis catre M200 este:</div>
     <code id="a_prev">–</code>
-    <button class="p" onclick="addUser()">Trimite SMS si salveaza</button>
+    <button class="p" onclick="addPortal()">Adauga in Portal Motorline</button>
+    <button class="s" style="width:100%;margin-top:8px" onclick="addUser()">Sau trimite prin SMS</button>
   </div>
 </section>
 
@@ -70,7 +71,8 @@
     <div class="meta" style="margin-top:8px">Lista e tinuta doar pe telefon. Userii adaugati altfel (Bluetooth, portal) nu apar aici.</div>
   </div>
   <div class="card">
-    <button class="s" onclick="exportCsv()">Exporta CSV pentru import in M200</button>
+    <button class="s" onclick="allPortal()">Pune toti in Portal</button>
+    <button class="s" style="margin-left:6px" onclick="exportCsv()">Exporta CSV</button>
   </div>
 </section>
 
@@ -86,9 +88,11 @@
   </div>
   <div class="card hide" id="b_res">
     <h2 id="b_title"></h2>
-    <div class="meta">Varianta 1 – SMS pe rand: apesi „Trimite urmatorul”, trimiti mesajul si te intorci aici.</div>
+    <div class="meta">Varianta 1 – Portal: deschide portalul cu lista; jos ai Nume / Numar / Urmatorul.</div>
+    <button class="p" onclick="bulkPortal()">Adauga in Portal Motorline</button>
+    <div class="meta" style="margin-top:12px">Varianta 2 – SMS pe rand: apesi „Trimite urmatorul”, trimiti mesajul si te intorci aici.</div>
     <button class="p" id="b_next" onclick="bulkNext()">Trimite urmatorul</button>
-    <div class="meta" style="margin-top:12px">Varianta 2 – fisier CSV pentru „Import users” din aplicatia M200 (Users → More options → Import users):</div>
+    <div class="meta" style="margin-top:12px">Varianta 3 – fisier CSV pentru „Import users” din aplicatia M200 (Users → More options → Import users):</div>
     <button class="s" style="margin-top:8px" onclick="bulkCsv()">Fa fisierul CSV</button>
     <div id="b_list" style="margin-top:8px"></div>
   </div>
@@ -99,6 +103,7 @@
   <div class="card">
     <h2>Dispozitiv M200</h2>
     <label>Nume (pentru tine)</label><input id="d_nume" placeholder="ex. Poarta turnului">
+    <div class="meta">Necesar doar pentru varianta prin SMS. Pentru portal ajunge numele.</div>
     <label>Numarul cartelei SIM din M200</label><input id="d_sim" type="tel" inputmode="tel" placeholder="numarul la care trimiti SMS">
     <label>Numarul tau de administrator (de pe care trimiti)</label><input id="d_me" type="tel" inputmode="tel" placeholder="ex. 0736117181">
     <label>Parola ta de administrator (6 cifre)</label><input id="d_pass" type="password" inputmode="numeric" maxlength="6" placeholder="implicit 999999">
@@ -177,11 +182,11 @@ function setTip(t){ tip = t; $('tip_u').classList.toggle('on', t==='u'); $('tip_
 function setBTip(t){ btip = t; $('btip_u').classList.toggle('on', t==='u'); $('btip_a').classList.toggle('on', t==='a'); }
 function preview(){
   const d = dev();
-  if (!d) { $('a_prev').textContent = 'Configureaza intai dispozitivul (tabul Dispozitiv).'; return; }
+  if (!d || !tel(d.sim)) { $('a_prev').textContent = '(pentru SMS completeaza tabul Dispozitiv)'; return; }
   $('a_prev').textContent = tel($('a_tel').value) ? cmdAdd(d, $('a_nume').value, $('a_tel').value, tip, $('a_fb').checked) : '–';
 }
 function addUser(){
-  const d = dev(); if (!d) { alert('Configureaza intai dispozitivul.'); tab('dev'); return; }
+  const d = dev(); if (!d || !tel(d.sim) || !tel(d.me)) { alert('Pentru SMS completeaza intai tabul Dispozitiv.'); tab('dev'); return; }
   const nr = tel($('a_tel').value); if (nr.length < 6) { alert('Numar de telefon invalid.'); return; }
   const nume = $('a_nume').value.trim();
   Android.sms(tel(d.sim), cmdAdd(d, nume, nr, tip, $('a_fb').checked));
@@ -190,6 +195,25 @@ function addUser(){
   save(); $('a_nume').value = ''; $('a_tel').value = ''; preview();
 }
 
+function ensureDev(){
+  let d = dev();
+  if (!d) { d = { id: String(Date.now()), nume: 'M200 Turnului', sim: '', me: '', pass: '', users: [] }; db.devs.push(d); db.cur = d.id; save(); fillDevSel(); }
+  return d;
+}
+function remember(d, u){ d.users = (d.users||[]).filter(x => x.tel !== u.tel); d.users.unshift({ nume: u.nume, tel: u.tel, tip: u.tip, data: new Date().toLocaleDateString('ro-RO') }); save(); }
+function addPortal(){
+  const nr = tel($('a_tel').value); if (nr.length < 6) { alert('Numar de telefon invalid.'); return; }
+  const d = ensureDev(), u = { nume: $('a_nume').value.trim(), tel: nr, tip };
+  remember(d, u); $('a_nume').value = ''; $('a_tel').value = ''; preview();
+  Android.toPortal(JSON.stringify([u]));
+}
+function onePortal(nr){ const d = dev(), u = d && d.users.find(x => x.tel === nr); if (u) Android.toPortal(JSON.stringify([u])); }
+function allPortal(){ const d = dev(); if (!d || !(d.users||[]).length) { alert('Lista e goala.'); return; } Android.toPortal(JSON.stringify(d.users)); }
+function bulkPortal(){
+  const bune = parseBulk().filter(x => !x.err); if (!bune.length) { alert('Nu am useri in lista.'); return; }
+  const d = ensureDev(); bune.slice().reverse().forEach(u => remember(d, u));
+  Android.toPortal(JSON.stringify(bune));
+}
 function renderList(){
   const d = dev(); const q = ($('cauta').value||'').toLowerCase();
   const us = d ? (d.users||[]).filter(u => (u.nume+' '+u.tel).toLowerCase().includes(q)) : [];
@@ -197,7 +221,8 @@ function renderList(){
   $('lista').innerHTML = us.length ? us.map(u => `
     <div class="user"><div class="i"><div class="n">${esc(u.nume||'(fara nume)')}<span class="tag ${u.tip==='a'?'a':''}">${u.tip==='a'?'Admin':'Vizitator'}</span></div>
     <div class="meta">${esc(u.tel)} · adaugat ${esc(u.data)}</div></div>
-    <button class="m" onclick="resend('${u.tel}')">Retrimite</button>
+    <button class="m" style="background:#374151" onclick="onePortal('${u.tel}')">Portal</button>
+    <button class="m" onclick="resend('${u.tel}')">SMS</button>
     <button class="m" style="background:#DC2626" onclick="delUser('${u.tel}')">Sterge</button></div>`).join('') : '<div class="meta" style="margin-top:8px">Niciun user.</div>';
 }
 function resend(nr){ const d = dev(), u = d.users.find(x => x.tel === nr); if (u) Android.sms(tel(d.sim), cmdAdd(d, u.nume, u.tel, u.tip, true)); }
@@ -215,7 +240,7 @@ function parseBulk(){
   });
 }
 function bulkPrep(){
-  const d = dev(); if (!d) { alert('Configureaza intai dispozitivul.'); tab('dev'); return; }
+  const d = ensureDev();
   const r = parseBulk(), bune = r.filter(x => !x.err), rele = r.filter(x => x.err);
   coada = bune.slice();
   $('b_res').classList.remove('hide');
@@ -226,7 +251,8 @@ function bulkPrep(){
 }
 let bulkTotal = 0;
 function bulkNext(){
-  const d = dev(); if (!coada.length) { alert('Toti userii au fost trimisi.'); return; }
+  const d = dev(); if (!tel(d.sim) || !tel(d.me)) { alert('Pentru SMS completeaza intai tabul Dispozitiv.'); tab('dev'); return; }
+  if (!coada.length) { alert('Toti userii au fost trimisi.'); return; }
   const u = coada.shift();
   Android.sms(tel(d.sim), cmdAdd(d, u.nume, u.tel, u.tip, true));
   d.users = (d.users || []).filter(x => x.tel !== u.tel); d.users.unshift({ nume: u.nume, tel: u.tel, tip: u.tip, data: new Date().toLocaleDateString('ro-RO') }); save();
@@ -248,7 +274,7 @@ function exportCsv(){ const d = dev(); if (d) shareCsv(d.users||[], 'useri_' + n
 function bulkCsv(){ const d = dev(); shareCsv(parseBulk().filter(x => !x.err), 'useri_' + numeSms(d ? d.nume : 'M200') + '.csv'); }
 
 load(); fillDevSel();
-if (!db.devs.length) tab('dev'); else tab('add');
+tab('add');
 </script>
 </body>
 </html>
