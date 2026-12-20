@@ -335,21 +335,85 @@ public class MainActivity extends Activity {
                 .setNegativeButton("Renunta", null).show();
     }
 
-    /** Un singur buton: merge in portal la dispozitiv -> Users -> + Add si pune numarul. */
+    /** Atingere reala pe portal, in dp fata de coltul de sus al portalului. */
+    private void touch(float xPx, float yPx) {
+        long t = android.os.SystemClock.uptimeMillis();
+        android.view.MotionEvent d = android.view.MotionEvent.obtain(t, t, android.view.MotionEvent.ACTION_DOWN, xPx, yPx, 0);
+        android.view.MotionEvent u = android.view.MotionEvent.obtain(t, t + 80, android.view.MotionEvent.ACTION_UP, xPx, yPx, 0);
+        d.setSource(android.view.InputDevice.SOURCE_TOUCHSCREEN);
+        u.setSource(android.view.InputDevice.SOURCE_TOUCHSCREEN);
+        portal.dispatchTouchEvent(d);
+        portal.postDelayed(() -> { portal.dispatchTouchEvent(u); u.recycle(); }, 80);
+        d.recycle();
+    }
+
+    private void typeKeysNative(String text) {
+        portal.requestFocus();
+        android.view.KeyCharacterMap km = android.view.KeyCharacterMap.load(android.view.KeyCharacterMap.VIRTUAL_KEYBOARD);
+        android.view.KeyEvent[] evs = km.getEvents(text.toCharArray());
+        if (evs != null) for (android.view.KeyEvent ev : evs) portal.dispatchKeyEvent(ev);
+    }
+
+    /** Numarul fara prefix: portalul pune deja +40. */
+    private static String local(String t) {
+        t = t.replaceAll("[^0-9+]", "");
+        if (t.startsWith("+40")) t = t.substring(3);
+        else if (t.startsWith("0040")) t = t.substring(4);
+        if (t.startsWith("0")) t = t.substring(1);
+        return t;
+    }
+
+    /**
+     * Un singur buton, de pe lista Users a dispozitivului:
+     * atinge "+ Add", apoi campul Number si tasteaza numarul, apoi Name si tasteaza numele.
+     * Pozitiile sunt cele din portal pe telefon (Add jos la mijloc, campurile sus in formular).
+     */
     private void quickAdd() {
-        String t = qTel.getText().toString().replaceAll("[^0-9+]", "");
+        String t = local(qTel.getText().toString());
         if (t.length() < 6) { say("Scrie numarul de telefon."); return; }
+        final String nume = qNume.getText().toString().trim();
         try {
             JSONObject u = new JSONObject();
-            u.put("tel", t);
-            u.put("nume", qNume.getText().toString().trim());
-            android.view.inputmethod.InputMethodManager imm = (android.view.inputmethod.InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
-            imm.hideSoftInputFromWindow(qTel.getWindowToken(), 0);
+            u.put("tel", "0" + t);
+            u.put("nume", nume);
             web.evaluateJavascript("window.rememberExt && rememberExt(" + u.toString() + ")", null);
-            say("Adaug " + t + " pe " + devName() + "...");
-            portal.evaluateJavascript("window.__u=" + u.toString() + ";window.__dev=" + JSONObject.quote(devName()) + ";" + readAsset("auto_flow.js"), null);
-            qTel.setText(""); qNume.setText("");
-        } catch (Exception e) { say("Eroare: " + e.getMessage()); }
+        } catch (Exception ignored) { }
+        android.view.inputmethod.InputMethodManager imm = (android.view.inputmethod.InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
+        imm.hideSoftInputFromWindow(qTel.getWindowToken(), 0);
+        qTel.clearFocus(); qNume.clearFocus();
+        portalBar.setVisibility(View.GONE);
+        final float dn = getResources().getDisplayMetrics().density;
+        final android.content.SharedPreferences sp = getSharedPreferences("m200", MODE_PRIVATE);
+        say("Adaug +40 " + t + " ...");
+        // 1. asteptam sa se inchida tastatura, apoi "+ Add" (centrat, deasupra barei de jos a portalului)
+        portal.postDelayed(() -> {
+            float w = portal.getWidth(), h = portal.getHeight();
+            touch(w / 2f, h - sp.getFloat("addFromBottom", 0.3014f) * w);
+            // 2. campul Number
+            portal.postDelayed(() -> {
+                touch(w * 0.79f, sp.getFloat("numberTop", 0.7038f) * w);
+                portal.postDelayed(() -> {
+                    typeKeysNative(t);
+                    if (!nume.isEmpty()) {
+                        // 3. campul Name
+                        portal.postDelayed(() -> {
+                            touch(w * 0.74f, sp.getFloat("nameTop", 0.5634f) * w);
+                            portal.postDelayed(() -> {
+                                typeKeysNative(nume);
+                                done();
+                            }, 700);
+                        }, 500);
+                    } else done();
+                }, 700);
+            }, 1800);
+        }, 700);
+        qTel.setText(""); qNume.setText("");
+    }
+
+    private void done() {
+        android.view.inputmethod.InputMethodManager imm = (android.view.inputmethod.InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
+        imm.hideSoftInputFromWindow(portal.getWindowToken(), 0);
+        Toast.makeText(this, "Verifica numarul si apasa SAVE", Toast.LENGTH_LONG).show();
     }
 
     /** Apasa "+ Add" in portal si completeaza numarul (si numele) userului curent. */
