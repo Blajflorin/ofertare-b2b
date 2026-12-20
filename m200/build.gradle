@@ -1,0 +1,36 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'ro.florin.m200'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId 'ro.florin.m200'
+        minSdk 24
+        targetSdk 34
+        versionCode 1
+        versionName '1.0'
+    }
+
+    signingConfigs {
+        fix {
+            storeFile file('../app/ofertare.keystore')
+            storePassword 'ofertare123'
+            keyAlias 'ofertare'
+            keyPassword 'ofertare123'
+        }
+    }
+
+    buildTypes {
+        debug {
+            signingConfig signingConfigs.fix
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}

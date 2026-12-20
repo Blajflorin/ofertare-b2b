@@ -13,3 +13,4 @@ dependencyResolutionManagement {
 }
 rootProject.name = "OfertareB2B"
 include ':app'
+include ':m200'

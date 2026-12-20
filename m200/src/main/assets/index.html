@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>M200 Useri</title>
+<style>
+  * { box-sizing: border-box; }
+  body { font-family: Roboto, Arial, sans-serif; margin: 0; background: #f3f4f6; color: #111; font-size: 15px; }
+  header { background: #1F2937; color: #fff; padding: 12px 14px; display: flex; align-items: center; gap: 10px; position: sticky; top: 0; z-index: 2; }
+  header b { font-size: 17px; flex: 1; }
+  header select { background: #374151; color: #fff; border: 0; border-radius: 6px; padding: 6px; font-size: 14px; max-width: 55%; }
+  nav { display: flex; background: #fff; border-bottom: 1px solid #ddd; position: sticky; top: 50px; z-index: 2; }
+  nav button { flex: 1; background: none; color: #374151; border: 0; padding: 12px 4px; font-size: 14px; border-bottom: 3px solid transparent; }
+  nav button.on { color: #DC2626; border-bottom-color: #DC2626; font-weight: 600; }
+  main { padding: 12px; }
+  .card { background: #fff; border-radius: 10px; padding: 12px; margin-bottom: 12px; box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+  h2 { font-size: 16px; margin: 0 0 8px; }
+  label { display: block; font-size: 12px; color: #555; margin-top: 8px; }
+  input, select, textarea { width: 100%; padding: 10px; border: 1px solid #ccc; border-radius: 6px; font-size: 16px; background: #fff; }
+  .row { display: flex; gap: 8px; } .row > div { flex: 1; }
+  button.p { background: #DC2626; color: #fff; border: 0; border-radius: 6px; padding: 12px; font-size: 16px; width: 100%; margin-top: 12px; }
+  button.s { background: #374151; color: #fff; border: 0; border-radius: 6px; padding: 10px 12px; font-size: 14px; }
+  button.m { background: #9CA3AF; color: #fff; border: 0; border-radius: 6px; padding: 6px 10px; font-size: 13px; }
+  .meta { font-size: 12px; color: #666; }
+  .user { display: flex; align-items: center; gap: 8px; padding: 10px 0; border-bottom: 1px solid #eee; }
+  .user .i { flex: 1; } .user .n { font-weight: 600; }
+  .tag { font-size: 11px; padding: 2px 6px; border-radius: 4px; background: #E5E7EB; margin-left: 6px; }
+  .tag.a { background: #FDE68A; }
+  code { display: block; background: #111827; color: #A7F3D0; padding: 8px; border-radius: 6px; font-size: 13px; word-break: break-all; margin-top: 8px; }
+  .seg { display: flex; gap: 6px; margin-top: 4px; } .seg button { flex: 1; padding: 10px; border: 1px solid #ccc; background: #fff; border-radius: 6px; font-size: 14px; }
+  .seg button.on { background: #DC2626; color: #fff; border-color: #DC2626; }
+  .hide { display: none; }
+  .warn { background: #FEF3C7; border-radius: 6px; padding: 8px; font-size: 13px; margin-top: 8px; }
+</style>
+</head>
+<body>
+<header><b>M200 Useri</b><select id="devSel" onchange="selectDev(this.value)"></select></header>
+<nav>
+  <button id="t_add" onclick="tab('add')">Adauga</button>
+  <button id="t_list" onclick="tab('list')">Useri</button>
+  <button id="t_bulk" onclick="tab('bulk')">In masa</button>
+  <button id="t_dev" onclick="tab('dev')">Dispozitiv</button>
+</nav>
+<main>
+
+<!-- ADAUGA -->
+<section id="s_add">
+  <div class="card">
+    <h2>Adauga user</h2>
+    <label>Nume (max 20 caractere, fara spatii in SMS)</label>
+    <input id="a_nume" maxlength="20" placeholder="ex. Popescu Ion" oninput="preview()">
+    <label>Telefon</label>
+    <input id="a_tel" type="tel" inputmode="tel" placeholder="ex. 0722123456" oninput="preview()">
+    <label>Tip</label>
+    <div class="seg"><button id="tip_u" class="on" onclick="setTip('u')">Vizitator</button><button id="tip_a" onclick="setTip('a')">Administrator</button></div>
+    <label style="display:flex;align-items:center;gap:8px;margin-top:12px;font-size:14px;color:#111"><input type="checkbox" id="a_fb" checked style="width:auto" onchange="preview()"> Cere confirmare de la M200 (adauga „?”)</label>
+    <div class="meta" style="margin-top:8px">SMS-ul care se trimite catre M200:</div>
+    <code id="a_prev">–</code>
+    <button class="p" onclick="addUser()">Trimite SMS si salveaza</button>
+  </div>
+</section>
+
+<!-- LISTA -->
+<section id="s_list" class="hide">
+  <div class="card">
+    <h2>Useri adaugati din aplicatie (<span id="nrU">0</span>)</h2>
+    <input id="cauta" placeholder="Cauta dupa nume sau telefon" oninput="renderList()">
+    <div id="lista"></div>
+    <div class="meta" style="margin-top:8px">Lista e tinuta doar pe telefon. Userii adaugati altfel (Bluetooth, portal) nu apar aici.</div>
+  </div>
+  <div class="card">
+    <button class="s" onclick="exportCsv()">Exporta CSV pentru import in M200</button>
+  </div>
+</section>
+
+<!-- IN MASA -->
+<section id="s_bulk" class="hide">
+  <div class="card">
+    <h2>Adaugare in masa</h2>
+    <div class="meta">Scrie sau lipeste cate un user pe rand: <b>Nume, telefon</b>. Ex:<br>Popescu Ion, 0722123456<br>Ionescu Maria, 0744555666</div>
+    <textarea id="b_txt" rows="8" style="margin-top:8px" placeholder="Nume, telefon"></textarea>
+    <label>Tip pentru toti</label>
+    <div class="seg"><button id="btip_u" class="on" onclick="setBTip('u')">Vizitator</button><button id="btip_a" onclick="setBTip('a')">Administrator</button></div>
+    <button class="p" onclick="bulkPrep()">Pregateste lista</button>
+  </div>
+  <div class="card hide" id="b_res">
+    <h2 id="b_title"></h2>
+    <div class="meta">Varianta 1 – SMS pe rand: apesi „Trimite urmatorul”, trimiti mesajul si te intorci aici.</div>
+    <button class="p" id="b_next" onclick="bulkNext()">Trimite urmatorul</button>
+    <div class="meta" style="margin-top:12px">Varianta 2 – fisier CSV pentru „Import users” din aplicatia M200 (Users → More options → Import users):</div>
+    <button class="s" style="margin-top:8px" onclick="bulkCsv()">Fa fisierul CSV</button>
+    <div id="b_list" style="margin-top:8px"></div>
+  </div>
+</section>
+
+<!-- DISPOZITIV -->
+<section id="s_dev" class="hide">
+  <div class="card">
+    <h2>Dispozitiv M200</h2>
+    <label>Nume (pentru tine)</label><input id="d_nume" placeholder="ex. Poarta turnului">
+    <label>Numarul cartelei SIM din M200</label><input id="d_sim" type="tel" inputmode="tel" placeholder="numarul la care trimiti SMS">
+    <label>Numarul tau de administrator (de pe care trimiti)</label><input id="d_me" type="tel" inputmode="tel" placeholder="ex. 0736117181">
+    <label>Parola ta de administrator (6 cifre)</label><input id="d_pass" type="password" inputmode="numeric" maxlength="6" placeholder="implicit 999999">
+    <div class="warn">Parola ramane doar in aplicatie, pe telefonul tau. Numerele trebuie scrise exact cum le vede M200 (de obicei 07xxxxxxxx).</div>
+    <button class="p" onclick="saveDev()">Salveaza dispozitivul</button>
+    <div class="row" style="margin-top:10px">
+      <div><button class="s" style="width:100%" onclick="newDev()">+ Dispozitiv nou</button></div>
+      <div><button class="s" style="width:100%;background:#9CA3AF" onclick="delDev()">Sterge dispozitivul</button></div>
+    </div>
+  </div>
+  <div class="card">
+    <h2>Portal Motorline</h2>
+    <div class="meta">Pentru programari, cartele Wiegand sau telecomenzi foloseste portalul.</div>
+    <button class="s" style="margin-top:8px" onclick="Android.openPortal()">Deschide portal.motorline.pt</button>
+  </div>
+</section>
+
+</main>
+<script>
+const LS = 'm200_date';
+let db = { devs: [], cur: null };
+let tip = 'u', btip = 'u', coada = [], curTab = 'add';
+
+function $(i){ return document.getElementById(i); }
+function esc(s){ return String(s||'').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+function load(){ try { db = JSON.parse(localStorage.getItem(LS)) || db; } catch(e) {} if (!db.devs) db.devs = []; }
+function save(){ try { localStorage.setItem(LS, JSON.stringify(db)); } catch(e) { alert('Nu am putut salva.'); } }
+function dev(){ return db.devs.find(d => d.id === db.cur) || null; }
+
+function tel(s){ s = String(s||'').trim().replace(/[\s\-().]/g, ''); return s.replace(/(?!^\+)[^\d]/g, ''); }
+function numeSms(s){
+  return String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9 _-]/g, '').trim().replace(/\s+/g, '_').slice(0, 20);
+}
+function cmdAdd(d, nume, nr, t, fb){
+  const el = t === 'a' ? 'ME.S.A' : 'UR.S.U';
+  const n = numeSms(nume);
+  return `${tel(d.me)} ${d.pass || (t==='a' ? '999999' : '999999')} ${el} ${tel(nr)}${n ? '.' + n : ''}${fb ? '?' : ''}`;
+}
+function cmdDel(d, nr, t){
+  const el = t === 'a' ? 'ME.R.A' : 'UR.R.U';
+  return `${tel(d.me)} ${d.pass || '999999'} ${el} ${tel(nr)}?`;
+}
+
+function tab(t){
+  curTab = t;
+  ['add','list','bulk','dev'].forEach(x => { $('s_'+x).classList.toggle('hide', x !== t); $('t_'+x).classList.toggle('on', x === t); });
+  if (t === 'list') renderList();
+  if (t === 'dev') fillDev();
+  if (t === 'add') preview();
+  window.scrollTo(0,0);
+}
+window.back = function(){ if (curTab !== 'add') { tab('add'); return true; } return false; };
+
+function fillDevSel(){
+  $('devSel').innerHTML = db.devs.length ? db.devs.map(d => `<option value="${d.id}" ${d.id===db.cur?'selected':''}>${esc(d.nume||'M200')}</option>`).join('') : '<option>Niciun dispozitiv</option>';
+}
+function selectDev(id){ db.cur = id; save(); fillDev(); preview(); renderList(); }
+function fillDev(){ const d = dev() || {}; $('d_nume').value = d.nume||''; $('d_sim').value = d.sim||''; $('d_me').value = d.me||''; $('d_pass').value = d.pass||''; }
+function saveDev(){
+  const v = { nume: $('d_nume').value.trim() || 'M200', sim: $('d_sim').value.trim(), me: $('d_me').value.trim(), pass: $('d_pass').value.trim() };
+  if (!tel(v.sim)) { alert('Scrie numarul cartelei SIM din M200.'); return; }
+  if (!tel(v.me)) { alert('Scrie numarul tau de administrator.'); return; }
+  if (v.pass && !/^\d{6}$/.test(v.pass)) { alert('Parola are 6 cifre.'); return; }
+  let d = dev();
+  if (!d) { d = { id: String(Date.now()), users: [] }; db.devs.push(d); db.cur = d.id; }
+  Object.assign(d, v); save(); fillDevSel(); alert('Dispozitiv salvat.'); tab('add');
+}
+function newDev(){ db.cur = null; fillDev(); $('d_nume').focus(); }
+function delDev(){
+  const d = dev(); if (!d) return;
+  if (!confirm('Stergi dispozitivul "' + d.nume + '" si lista lui de useri din aplicatie? (Userii raman in M200.)')) return;
+  db.devs = db.devs.filter(x => x.id !== d.id); db.cur = db.devs[0] ? db.devs[0].id : null; save(); fillDevSel(); fillDev();
+}
+
+function setTip(t){ tip = t; $('tip_u').classList.toggle('on', t==='u'); $('tip_a').classList.toggle('on', t==='a'); preview(); }
+function setBTip(t){ btip = t; $('btip_u').classList.toggle('on', t==='u'); $('btip_a').classList.toggle('on', t==='a'); }
+function preview(){
+  const d = dev();
+  if (!d) { $('a_prev').textContent = 'Configureaza intai dispozitivul (tabul Dispozitiv).'; return; }
+  $('a_prev').textContent = tel($('a_tel').value) ? cmdAdd(d, $('a_nume').value, $('a_tel').value, tip, $('a_fb').checked) : '–';
+}
+function addUser(){
+  const d = dev(); if (!d) { alert('Configureaza intai dispozitivul.'); tab('dev'); return; }
+  const nr = tel($('a_tel').value); if (nr.length < 6) { alert('Numar de telefon invalid.'); return; }
+  const nume = $('a_nume').value.trim();
+  Android.sms(tel(d.sim), cmdAdd(d, nume, nr, tip, $('a_fb').checked));
+  d.users = (d.users || []).filter(u => u.tel !== nr);
+  d.users.unshift({ nume, tel: nr, tip, data: new Date().toLocaleDateString('ro-RO') });
+  save(); $('a_nume').value = ''; $('a_tel').value = ''; preview();
+}
+
+function renderList(){
+  const d = dev(); const q = ($('cauta').value||'').toLowerCase();
+  const us = d ? (d.users||[]).filter(u => (u.nume+' '+u.tel).toLowerCase().includes(q)) : [];
+  $('nrU').textContent = d ? (d.users||[]).length : 0;
+  $('lista').innerHTML = us.length ? us.map(u => `
+    <div class="user"><div class="i"><div class="n">${esc(u.nume||'(fara nume)')}<span class="tag ${u.tip==='a'?'a':''}">${u.tip==='a'?'Admin':'Vizitator'}</span></div>
+    <div class="meta">${esc(u.tel)} · adaugat ${esc(u.data)}</div></div>
+    <button class="m" onclick="resend('${u.tel}')">Retrimite</button>
+    <button class="m" style="background:#DC2626" onclick="delUser('${u.tel}')">Sterge</button></div>`).join('') : '<div class="meta" style="margin-top:8px">Niciun user.</div>';
+}
+function resend(nr){ const d = dev(), u = d.users.find(x => x.tel === nr); if (u) Android.sms(tel(d.sim), cmdAdd(d, u.nume, u.tel, u.tip, true)); }
+function delUser(nr){
+  const d = dev(), u = d.users.find(x => x.tel === nr); if (!u) return;
+  if (!confirm('Stergi pe ' + (u.nume||u.tel) + ' din M200? Se deschide SMS-ul de stergere.')) return;
+  Android.sms(tel(d.sim), cmdDel(d, u.tel, u.tip));
+  d.users = d.users.filter(x => x.tel !== nr); save(); renderList();
+}
+
+function parseBulk(){
+  return $('b_txt').value.split(/\n+/).map(l => l.trim()).filter(Boolean).map(l => {
+    const m = l.match(/^(.*?)[,;\t]\s*([+\d][\d\s\-().]{5,})$/) || l.match(/^()([+\d][\d\s\-().]{5,})$/);
+    return m ? { nume: m[1].trim(), tel: tel(m[2]), tip: btip } : { err: l };
+  });
+}
+function bulkPrep(){
+  const d = dev(); if (!d) { alert('Configureaza intai dispozitivul.'); tab('dev'); return; }
+  const r = parseBulk(), bune = r.filter(x => !x.err), rele = r.filter(x => x.err);
+  coada = bune.slice();
+  $('b_res').classList.remove('hide');
+  $('b_title').textContent = bune.length + ' useri gata' + (rele.length ? ', ' + rele.length + ' randuri necitite' : '');
+  $('b_list').innerHTML = r.map(x => x.err ? `<div class="meta" style="color:#DC2626">Necitit: ${esc(x.err)}</div>` : `<div class="meta">${esc(x.nume||'(fara nume)')} – ${esc(x.tel)}</div>`).join('');
+  $('b_next').textContent = coada.length ? 'Trimite urmatorul (1 din ' + coada.length + ')' : 'Gata';
+  bulkTotal = coada.length;
+}
+let bulkTotal = 0;
+function bulkNext(){
+  const d = dev(); if (!coada.length) { alert('Toti userii au fost trimisi.'); return; }
+  const u = coada.shift();
+  Android.sms(tel(d.sim), cmdAdd(d, u.nume, u.tel, u.tip, true));
+  d.users = (d.users || []).filter(x => x.tel !== u.tel); d.users.unshift({ nume: u.nume, tel: u.tel, tip: u.tip, data: new Date().toLocaleDateString('ro-RO') }); save();
+  const facut = bulkTotal - coada.length;
+  $('b_next').textContent = coada.length ? 'Trimite urmatorul (' + (facut + 1) + ' din ' + bulkTotal + ')' : 'Gata – toti trimisi';
+}
+
+/* CSV in formatul din manualul M200 (coloanele A–R) */
+function csvRows(users){
+  const azi = new Date(), dd = String(azi.getDate()).padStart(2,'0'), mm = String(azi.getMonth()+1).padStart(2,'0');
+  const data = dd + '/' + mm + '/' + azi.getFullYear();
+  return users.map(u => [tel(u.tel), String(u.nume||'').slice(0,20).replace(/,/g,' '), u.tip==='a'?1:0, 0, data, -1, 0, '00:00', '23:59', 'true','true','true','true','true','true','true', 1, '0-0'].join(','));
+}
+function shareCsv(users, name){
+  if (!users.length) { alert('Nu am useri de pus in fisier.'); return; }
+  Android.shareCsv(name, csvRows(users).join('\r\n') + '\r\n');
+}
+function exportCsv(){ const d = dev(); if (d) shareCsv(d.users||[], 'useri_' + numeSms(d.nume) + '.csv'); }
+function bulkCsv(){ const d = dev(); shareCsv(parseBulk().filter(x => !x.err), 'useri_' + numeSms(d ? d.nume : 'M200') + '.csv'); }
+
+load(); fillDevSel();
+if (!db.devs.length) tab('dev'); else tab('add');
+</script>
+</body>
+</html>

@@ -23,7 +23,7 @@ jobs:
           gradle-version: '8.9'
 
       - name: Build debug APK
-        run: gradle :app:assembleCompletDebug :app:assembleCctvDebug --no-daemon
+        run: gradle :app:assembleCompletDebug :app:assembleCctvDebug :m200:assembleDebug --no-daemon
 
       - name: Redenumire APK
         run: |
@@ -44,7 +44,8 @@ jobs:
         run: |
           cp "$APK_NAME.apk" OfertareB2B.apk
           cp OfertareCCTV-*.apk OfertareCCTV.apk
+          cp m200/build/outputs/apk/debug/m200-debug.apk M200Useri.apk
           gh release delete aplicatie --yes --cleanup-tag || true
-          gh release create aplicatie OfertareB2B.apk OfertareCCTV.apk --title "Ofertare B2B - $APK_NAME" --notes "Ultima versiune: $APK_NAME"
+          gh release create aplicatie OfertareB2B.apk OfertareCCTV.apk M200Useri.apk --title "Ofertare B2B - $APK_NAME" --notes "Ultima versiune: $APK_NAME"
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
